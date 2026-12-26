@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="WR Link — ระบบติดตามและประเมินผลควบคุมคุณภาพห้องปฏิบัติการตามมาตรฐาน CLSI C24 / Westgard / CLIA 2024" />
+  <title>WR Link — Clinical QC Report</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+  <link rel="stylesheet" href="https://unpkg.com/tabulator-tables@6.3.1/dist/css/tabulator_modern.min.css" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body class="app-body">
+  <a href="#contentArea" class="skip-link">ข้ามไปยังเนื้อหาหลัก</a>
+
+  <aside class="sidebar" aria-label="แถบนำทางหลัก">
+    <div class="sidebar-brand">
+      <div class="sidebar-logo-wrap">
+        <img src="/assets/wr-link-logo.png" alt="WR Link System" class="sidebar-logo-img" />
+      </div>
+      <div class="brand-copy">
+        <strong>WR Link</strong>
+        <span>Clinical QC System</span>
+      </div>
+    </div>
+
+    <div class="sidebar-label">MAIN MENU</div>
+    <nav class="main-nav" aria-label="เมนูหลัก">
+      <button type="button" class="nav-item active" data-view="results">
+        <span class="nav-icon" aria-hidden="true">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.5"/></svg>
+        </span>
+        <span>QC Results</span>
+      </button>
+      <button type="button" class="nav-item" data-view="summary">
+        <span class="nav-icon" aria-hidden="true">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3v7h7"/><circle cx="10" cy="10" r="7"/></svg>
+        </span>
+        <span>QC Summary</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-label nav-group-label">SETTINGS</div>
+    <nav class="main-nav" aria-label="เมนูตั้งค่า">
+      <button type="button" class="nav-item" data-view="materials">
+        <span class="nav-icon" aria-hidden="true">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h4M9 3v4.5L5.2 14.4A1.8 1.8 0 0 0 6.8 17h6.4a1.8 1.8 0 0 0 1.6-2.6L11 7.5V3"/></svg>
+        </span>
+        <span>น้ำยาควบคุม / Lot</span>
+      </button>
+      <button type="button" class="nav-item" data-view="analytes">
+        <span class="nav-icon" aria-hidden="true">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14l4-4 3 3 5-6"/><path d="M3 17h14"/></svg>
+        </span>
+        <span>Tests &amp; เกณฑ์ (TEa/Westgard)</span>
+      </button>
+      <button type="button" class="nav-item" data-view="sources">
+        <span class="nav-icon" aria-hidden="true">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="10" cy="5" rx="6" ry="2.5"/><path d="M4 5v10c0 1.38 2.69 2.5 6 2.5s6-1.12 6-2.5V5"/><path d="M4 10c0 1.38 2.69 2.5 6 2.5s6-1.12 6-2.5"/></svg>
+        </span>
+        <span>แหล่งข้อมูล (HI Lab)</span>
+      </button>
+      <button type="button" class="nav-item" data-view="users">
+        <span class="nav-icon" aria-hidden="true">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="7" r="3.2"/><path d="M4 16.5c.8-2.7 3-4.2 6-4.2s5.2 1.5 6 4.2"/></svg>
+        </span>
+        <span>ผู้ใช้</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <div class="mini-status"><i aria-hidden="true"></i><span>System online</span></div>
+      <button type="button" id="logoutBtn" class="logout-button">
+        <span>ออกจากระบบ</span>
+        <span class="logout-arrow" aria-hidden="true">↪</span>
+      </button>
+    </div>
+  </aside>
+
+  <div class="app-frame">
+    <header class="topbar">
+      <button type="button" id="mobileMenu" class="mobile-menu" aria-label="เปิด/ปิดเมนูนำทาง">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <div class="topbar-title">
+        <p class="breadcrumb">QUALITY CONTROL <span aria-hidden="true">/</span> <b id="pageKicker">QC RESULTS</b></p>
+        <h1 id="pageTitle">QC Results</h1>
+      </div>
+      <div class="topbar-actions">
+        <div class="hospital-chip hidden" id="hospitalChip" title="หน่วยงาน / โรงพยาบาล">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17h14M5 17V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v12"/><path d="M10 7v4M8 9h4M8.5 17v-3h3v3"/></svg>
+          <span id="hospitalNameLabel">—</span>
+        </div>
+        <div class="date-chip">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="14" height="13" rx="2"/><path d="M7 2.5v3M13 2.5v3M3 8.5h14"/></svg>
+          <span id="todayLabel">—</span>
+        </div>
+        <div class="user-menu">
+          <div class="avatar" id="userAvatar" aria-hidden="true">—</div>
+          <div class="user-meta">
+            <strong id="userName">—</strong>
+            <small id="userRole">—</small>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="content" id="contentArea" tabindex="-1">
+      <!-- ================= QC RESULTS ================= -->
+      <section id="resultsView" class="view-panel" aria-label="รายการผลตรวจ QC">
+        <div class="stat-grid">
+          <article class="stat-card stat-card--blue">
+            <div class="stat-head">
+              <span>Total results</span>
+              <span class="stat-icon blue" aria-hidden="true">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h12M4 10h12M4 14h8"/></svg>
+              </span>
+            </div>
+            <strong id="totalResults">—</strong>
+            <small id="totalResultsNote">ข้อมูลในช่วงเวลาที่เลือก</small>
+          </article>
+
+          <article class="stat-card stat-card--green">
+            <div class="stat-head">
+              <span>Pass rate</span>
+              <span class="stat-icon green" aria-hidden="true">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>
+              </span>
+            </div>
+            <strong class="positive" id="passRateValue">—</strong>
+            <small id="passRateNote">จากผลตรวจทั้งหมดในช่วงเวลาที่เลือก</small>
+          </article>
+
+          <article class="stat-card stat-card--orange">
+            <div class="stat-head">
+              <span>Needs review</span>
+              <span class="stat-icon orange" aria-hidden="true">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5L2.8 16h14.4L10 3.5z"/><path d="M10 8v3.5M10 14h.01"/></svg>
+              </span>
+            </div>
+            <strong class="orange-text" id="needsReviewValue">—</strong>
+            <small id="needsReviewNote">รายการรอตรวจสอบ (Review)</small>
+          </article>
+
+          <article class="stat-card stat-card--purple">
+            <div class="stat-head">
+              <span>Active devices</span>
+              <span class="stat-icon purple" aria-hidden="true">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="10" rx="2"/><path d="M7 17h6M10 14v3"/></svg>
+              </span>
+            </div>
+            <strong id="activeDevicesValue">—</strong>
+            <small id="activeDevicesNote">เครื่องที่ส่งผลในช่วงเวลาที่เลือก</small>
+          </article>
+        </div>
+
+        <div class="results-layout">
+          <aside class="filter-card side-filter" aria-label="ตัวกรองผลตรวจ QC">
+            <div class="section-heading">
+              <div>
+                <h3>Filter</h3>
+                <span>เลือกเงื่อนไขการค้นหา</span>
+              </div>
+              <button type="button" id="resetFilters" class="text-button">↻ Reset</button>
+            </div>
+            <div class="filter-fields">
+              <label for="instrumentFilter">
+                <span>Instrument ID</span>
+                <select id="instrumentFilter"><option value="All">All instruments</option></select>
+              </label>
+              <label for="lotFilter">
+                <span>Lot No.</span>
+                <select id="lotFilter"><option value="All">All lots</option></select>
+              </label>
+              <label for="facilityFilter">
+                <span>Facility / Location</span>
+                <select id="facilityFilter"><option value="All">All</option></select>
+              </label>
+              <label for="testFilter">
+                <span>Test</span>
+                <select id="testFilter"><option value="All">All</option></select>
+              </label>
+              <label for="levelFilter">
+                <span>QC Level</span>
+                <select id="levelFilter">
+                  <option value="All">All levels</option>
+                  <option value="1">Level 1 (Low)</option>
+                  <option value="2">Level 2 (Normal)</option>
+                  <option value="3">Level 3 (High)</option>
+                </select>
+              </label>
+              <label for="statusFilter">
+                <span>Status</span>
+                <select id="statusFilter">
+                  <option value="All">All</option>
+                  <option value="Pass">Pass</option>
+                  <option value="Review">Review</option>
+                  <option value="Out">Out</option>
+                </select>
+              </label>
+              <label for="filterFrom">
+                <span>จากวันที่</span>
+                <input id="filterFrom" type="date" />
+              </label>
+              <label for="filterTo">
+                <span>ถึงวันที่</span>
+                <input id="filterTo" type="date" />
+              </label>
+              <button type="button" id="applyFilters" class="primary-button filter-apply">
+                Apply filters <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </aside>
+
+          <section class="table-card" aria-label="ตารางผลตรวจ QC">
+            <div class="section-heading table-heading">
+              <div>
+                <h3>QC Results <span class="count-pill" id="resultCount">0</span></h3>
+                <span id="resultsSourceNote">ข้อมูลจากฐานข้อมูลจริง</span>
+              </div>
+              <div class="table-heading-actions">
+                <div class="table-legend" aria-label="คำอธิบายสถานะ">
+                  <span><i class="legend-dot pass" aria-hidden="true"></i>Pass</span>
+                  <span><i class="legend-dot review" aria-hidden="true"></i>Review</span>
+                  <span><i class="legend-dot out" aria-hidden="true"></i>Out</span>
+                </div>
+                <div class="export-actions">
+                  <button id="exportResultsCsv" class="secondary-button" type="button">⇩ CSV</button>
+                  <button id="exportResultsXls" class="secondary-button" type="button">⇩ XLS</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="table-card-tabs" role="tablist" aria-label="มุมมองผลตรวจ QC">
+              <button type="button" id="resultsTabTable" class="card-tab active" role="tab" aria-selected="true" aria-controls="resultsPanelTable" data-results-tab="table">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="M3 8.5h14M8.5 8.5V16"/></svg>
+                <span>ตารางผลตรวจ</span>
+              </button>
+              <button type="button" id="resultsTabLj" class="card-tab" role="tab" aria-selected="false" aria-controls="resultsPanelLj" data-results-tab="lj">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 15.5h14"/><path d="M4 11.5l3-3 3 2.5 3.5-5 2.5 2"/><circle cx="7" cy="8.5" r="1.1" fill="currentColor"/><circle cx="13.5" cy="6" r="1.1" fill="currentColor"/></svg>
+                <span>Levey-Jennings (เปรียบเทียบ Level 1–3)</span>
+              </button>
+            </div>
+
+            <div id="resultsPanelTable" role="tabpanel" aria-labelledby="resultsTabTable">
+              <div id="resultsTable" class="tabulator-host"></div>
+            </div>
+
+            <div id="resultsPanelLj" class="agg-lj-panel hidden" role="tabpanel" aria-labelledby="resultsTabLj">
+              <div class="agg-lj-toolbar">
+                <div class="agg-lj-title-wrap">
+                  <h4>Multi-Level Levey-Jennings Graph <span class="lj-sub" id="aggLjScope">เปรียบเทียบ Level 1 / 2 / 3 บนกราฟเดียวกัน (Z-Score / SDI · CLSI C24)</span></h4>
+                </div>
+                <div class="agg-lj-controls">
+                  <label class="line-toggle-chip" for="aggLjShowLines" title="เปิด/ปิดเส้นเชื่อมระหว่างจุดบนกราฟ">
+                    <input type="checkbox" id="aggLjShowLines" checked />
+                    <span>เส้นเชื่อมจุด</span>
+                  </label>
+                  <select id="aggLjTestSelect" class="agg-lj-test-select" aria-label="เลือก Parameter สำหรับเปรียบเทียบ">
+                    <option value="All">ทุก Parameter</option>
+                  </select>
+                  <select id="aggYoudenPair" class="agg-lj-test-select hidden" aria-label="เลือกคู่ Level สำหรับ Youden Plot">
+                    <option value="1-2">L1 vs L2</option>
+                    <option value="2-3">L2 vs L3</option>
+                    <option value="1-3">L1 vs L3</option>
+                  </select>
+                  <div class="agg-lj-mode-group" role="group" aria-label="รูปแบบการแสดงกราฟ">
+                    <button type="button" class="agg-lj-mode-btn active" data-lj-mode="level">เปรียบเทียบ Level 1–3</button>
+                    <button type="button" class="agg-lj-mode-btn" data-lj-mode="youden">Youden Plot</button>
+                    <button type="button" class="agg-lj-mode-btn" data-lj-mode="all">รวมทุกผล (Z-Score)</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="level-toggle-bar" id="aggLjLevelToggles" aria-label="เลือกแสดง Level บนกราฟ">
+                <span class="level-toggle-label">แสดงบนกราฟ:</span>
+                <label class="level-toggle-chip level-1 active"><input type="checkbox" value="1" checked /><i class="lvl-shape shape-circle" aria-hidden="true"></i>Level 1 (Low)</label>
+                <label class="level-toggle-chip level-2 active"><input type="checkbox" value="2" checked /><i class="lvl-shape shape-square" aria-hidden="true"></i>Level 2 (Normal)</label>
+                <label class="level-toggle-chip level-3 active"><input type="checkbox" value="3" checked /><i class="lvl-shape shape-triangle" aria-hidden="true"></i>Level 3 (High)</label>
+              </div>
+
+              <div id="aggCrossLevelBar" class="cross-level-bar hidden" aria-label="ผลการประเมิน Cross-Level Westgard"></div>
+
+              <div id="aggLjStats" class="agg-lj-stats"></div>
+
+              <div class="lj-chart-wrap agg-lj-chart-wrap">
+                <svg id="aggLjChart" viewBox="0 0 820 330" role="img" aria-label="Multi-Level Levey-Jennings Graph"></svg>
+              </div>
+              <div id="aggLjLegend" class="lj-legend"></div>
+
+              <div class="level-compare-section">
+                <div class="agg-lj-breakdown-head">
+                  <h4>ตารางเปรียบเทียบค่าสถิติ Level 1 / Level 2 / Level 3</h4>
+                  <span class="lj-sub">เปรียบเทียบ Mean, SD, CV%, Mean SDI (Z-Score) และอัตราผ่านเกณฑ์ในแต่ละระดับ</span>
+                </div>
+                <div id="aggLjCompareTable" class="level-compare-table-wrap"></div>
+              </div>
+
+              <div class="agg-lj-breakdown-head">
+                <h4>สรุปกราฟย่อยตาม Parameter / Level</h4>
+                <span class="lj-sub">คลิกการ์ดเพื่อเปิดรายละเอียด Levey-Jennings เต็มรูปแบบ</span>
+              </div>
+              <div id="aggLjBreakdown" class="agg-lj-breakdown"></div>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- ================= QC SUMMARY ================= -->
+      <section id="summaryView" class="view-panel hidden" aria-label="สรุปผล QC">
+        <div class="summary-hero">
+          <div class="summary-hero-copy">
+            <span class="summary-label">OVERALL PASS RATE</span>
+            <strong id="overallPassRate">—</strong>
+            <p id="overallPassNote">—</p>
+          </div>
+          <div class="ring-chart" aria-hidden="true">
+            <div id="overallRing">—</div>
+          </div>
+        </div>
+        <section class="table-card">
+          <div class="section-heading">
+            <div>
+              <h3>Test performance</h3>
+              <span>Quoted (จาก package insert ของ lot) เทียบ Calculated (จากผลจริง) — CLIA 2024 / Ricos เกณฑ์</span>
+            </div>
+            <div class="table-heading-actions">
+              <div class="export-actions">
+                <button id="exportSummaryCsv" class="secondary-button" type="button">⇩ CSV</button>
+                <button id="exportSummaryXls" class="secondary-button" type="button">⇩ XLS</button>
+              </div>
+            </div>
+          </div>
+          <div id="summaryTable" class="tabulator-host"></div>
+        </section>
+      </section>
+
+      <!-- ================= SETTINGS: น้ำยา / LOT ================= -->
+      <section id="materialsView" class="view-panel hidden" aria-label="ตั้งค่าน้ำยาควบคุมและ Lot">
+        <div id="materialsContent"></div>
+      </section>
+
+      <!-- ================= SETTINGS: TESTS & เกณฑ์ ================= -->
+      <section id="analytesView" class="view-panel hidden" aria-label="ตั้งค่า Tests และเกณฑ์การประเมิน">
+        <div id="analytesContent"></div>
+      </section>
+
+      <!-- ================= SETTINGS: แหล่งข้อมูล ================= -->
+      <section id="sourcesView" class="view-panel hidden" aria-label="ตั้งค่าแหล่งข้อมูล">
+        <div id="sourcesContent"></div>
+      </section>
+
+      <!-- ================= SETTINGS: ผู้ใช้ ================= -->
+      <section id="usersView" class="view-panel hidden" aria-label="จัดการผู้ใช้">
+        <div id="usersContent"></div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <span><b>WR Link</b> Clinical QC System <b>v1.2.0</b></span>
+      <span id="footerHospital">© 2026 WR Link System · Laboratory Quality Management</span>
+    </footer>
+
+    <!-- ================= QC DETAIL MODAL ================= -->
+    <div id="qcDetailModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="qcDetailTitle">
+      <section class="qc-detail-modal">
+        <div class="modal-header">
+          <div>
+            <p class="eyebrow">QC RESULT DETAIL</p>
+            <h2 id="qcDetailTitle">Test : —</h2>
+          </div>
+          <button type="button" id="closeQcDetail" class="modal-close" aria-label="ปิดหน้าต่าง">×</button>
+        </div>
+
+        <div class="modal-actions">
+          <button class="secondary-button" id="detailExportPdf" type="button">⇩ PDF</button>
+          <button class="secondary-button" id="detailExportExcel" type="button">⇩ Excel</button>
+        </div>
+
+        <div class="lj-chart-section">
+          <div class="detail-chart-bar">
+            <h3>Levey-Jennings Graph <span class="lj-sub" id="ljChartSub">ค่าเป้าหมาย (Quoted) ±1/2/3 SD — ประเมินตามแนว CLSI C24 / Westgard</span></h3>
+            <div class="agg-lj-controls">
+              <label class="line-toggle-chip" for="detailLjShowLines" title="เปิด/ปิดเส้นเชื่อมระหว่างจุดบนกราฟ">
+                <input type="checkbox" id="detailLjShowLines" checked />
+                <span>เส้นเชื่อมจุด</span>
+              </label>
+              <select id="detailYoudenPair" class="agg-lj-test-select hidden" aria-label="เลือกคู่ Level สำหรับ Youden Plot">
+                <option value="1-2">L1 vs L2</option>
+                <option value="2-3">L2 vs L3</option>
+                <option value="1-3">L1 vs L3</option>
+              </select>
+              <div class="agg-lj-mode-group" role="group" aria-label="โหมดกราฟรายละเอียด">
+                <button type="button" class="agg-lj-mode-btn active" data-detail-chart="single">Level เดียว (ค่าจริง)</button>
+                <button type="button" class="agg-lj-mode-btn" data-detail-chart="multi">เปรียบเทียบ Level 1–3</button>
+                <button type="button" class="agg-lj-mode-btn" data-detail-chart="youden">Youden Plot</button>
+              </div>
+            </div>
+          </div>
+          <div id="ljRuleBar" class="lj-rulebar"></div>
+          <div class="lj-chart-wrap">
+            <svg id="ljChart" viewBox="0 0 760 300" role="img" aria-label="Levey-Jennings Graph"></svg>
+          </div>
+          <div id="ljLegend" class="lj-legend"></div>
+          <div id="detailCompareTable" class="level-compare-table-wrap hidden"></div>
+        </div>
+
+        <div class="detail-summary" id="qcDetailSummary"></div>
+
+        <div class="detail-results">
+          <div class="detail-results-heading">
+            <h3>ABL90 QC Results</h3>
+            <span id="qcDetailCount">0 entries</span>
+          </div>
+          <div class="detail-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date/Time</th>
+                  <th>Value</th>
+                  <th>Reference range</th>
+                  <th>Z</th>
+                  <th>Rule flags</th>
+                  <th>Status</th>
+                  <th>User</th>
+                  <th>Accept / Reject</th>
+                  <th>Comment</th>
+                </tr>
+              </thead>
+              <tbody id="qcDetailRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ================= SETTINGS FORM MODAL ================= -->
+    <div id="formModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="formModalTitle">
+      <section class="qc-detail-modal form-modal">
+        <div class="modal-header">
+          <div>
+            <p class="eyebrow" id="formModalKicker">SETTINGS</p>
+            <h2 id="formModalTitle">—</h2>
+          </div>
+          <button type="button" id="closeFormModal" class="modal-close" aria-label="ปิดหน้าต่าง">×</button>
+        </div>
+        <div id="formModalBody"></div>
+        <div class="form-modal-actions">
+          <button class="secondary-button" id="cancelFormModal" type="button">ยกเลิก</button>
+          <button class="primary-button" id="saveFormModal" type="button">บันทึก <span aria-hidden="true">→</span></button>
+        </div>
+      </section>
+    </div>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="https://unpkg.com/tabulator-tables@6.3.1/dist/js/tabulator.min.js"></script>
+  <script src="/js/settings.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>

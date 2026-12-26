@@ -1,0 +1,6 @@
+{
+  "routes": [
+    { "path": "/", "title": "Bloodgas QC Results" },
+    { "path": "/login.html", "title": "Bloodgas QC Login" }
+  ]
+}

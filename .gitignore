@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Environment & Secrets (ห้าม commit .env หรือ certs ขึ้น GitHub)
+.env
+.env.*
+!.env.example
+certs/
+
+# Logs & Runtime Diagnostics
+*.log
+pm2-status.json
+survey-real-db.json
+profile-real-db.json
+inspect-hi-tables.json
+
+# Editor / Agent / Local scratch folders
+.manus/
+.zcode/
+BloodGas/
+.DS_Store
+Thumbs.db

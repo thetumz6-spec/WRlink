@@ -1,0 +1,29 @@
+services:
+  wr-link:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: wr-link:latest
+    container_name: wr-link
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: ${PORT:-3003}
+      TZ: Asia/Bangkok
+    ports:
+      - "${PORT:-3003}:${PORT:-3003}"
+    # ช่วยให้ container เรียก MariaDB บนเครื่อง host ได้ผ่าน host.docker.internal (ทั้ง Linux และ Windows)
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    # หากเปิดใช้ HTTPS_ENABLED=true ให้เอาคอมเมนต์บรรทัด volumes ด้านล่างออกและวาง server.key / server.crt ใน ./certs
+    # volumes:
+    #   - ./certs:/app/certs:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:' + (process.env.PORT || 3003) + '/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s

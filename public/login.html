@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="เข้าสู่ระบบ WR Link — แพลตฟอร์มควบคุมคุณภาพห้องปฏิบัติการทางการแพทย์ตามมาตรฐาน CLSI C24 / Westgard / CLIA 2024" />
+  <title>เข้าสู่ระบบ | WR Link</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body class="login-page">
+  <main class="login-shell">
+    <section class="login-art" aria-label="WR Link System introduction">
+      <div class="login-art-inner">
+        <div class="login-logo-card">
+          <img src="/assets/wr-link-logo.png" alt="WR Link System" class="login-brand-logo" />
+        </div>
+        <div id="loginHospitalBadge" class="hospital-pill-dark hidden">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17h14M5 17V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v12"/><path d="M10 7v4M8 9h4M8.5 17v-3h3v3"/></svg>
+          <span id="loginHospitalName">—</span>
+        </div>
+        <p class="eyebrow">CLINICAL LABORATORY QC PLATFORM</p>
+        <h1>WR Link<br /><span>QC System</span></h1>
+        <p class="muted-on-dark">ระบบติดตามและเปรียบเทียบผลการควบคุมคุณภาพห้องปฏิบัติการ (Level 1 / 2 / 3) ให้ชัดเจน ตรวจสอบย้อนกลับได้ ตามมาตรฐานสากล</p>
+
+        <ul class="login-highlights" aria-label="มาตรฐานที่รองรับ">
+          <li>CLSI C24 Multi-Level L-J</li>
+          <li>Westgard Multi-Rule</li>
+          <li>CLIA 2024 TEa &amp; Sigma</li>
+        </ul>
+      </div>
+
+      <div class="art-metric">
+        <strong>WR Link</strong>
+        <span>Clinical Lab Standard · Multi-Level Quality Control</span>
+      </div>
+    </section>
+
+    <section class="login-card-wrap">
+      <form id="loginForm" class="login-card" novalidate>
+        <div class="mobile-brand">
+          <img src="/assets/wr-link-logo.png" alt="WR Link" class="mobile-brand-logo" />
+          <div>
+            <strong>WR Link</strong>
+            <span id="mobileHospitalName">Clinical QC System</span>
+          </div>
+        </div>
+
+        <p class="eyebrow">WELCOME BACK</p>
+        <h2>เข้าสู่ระบบ</h2>
+        <p class="form-lead">กรุณาลงชื่อเข้าใช้ระบบ WR Link เพื่อดูและตรวจสอบรายงานผล QC</p>
+
+        <div class="login-field">
+          <label for="username">ชื่อผู้ใช้งาน</label>
+          <input id="username" name="username" type="text" placeholder="เช่น admin" autocomplete="username" required />
+        </div>
+
+        <div class="login-field">
+          <label for="password">รหัสผ่าน</label>
+          <input id="password" name="password" type="password" placeholder="••••••••" autocomplete="current-password" required />
+        </div>
+
+        <label class="remember-option" for="rememberMe">
+          <input id="rememberMe" type="checkbox" />
+          <span>จดจำชื่อผู้ใช้งาน (Remember me)</span>
+        </label>
+
+        <div id="loginError" class="form-error" role="alert" aria-live="assertive"></div>
+
+        <button class="primary-button full-width" type="submit">เข้าสู่ระบบ <span aria-hidden="true">→</span></button>
+      </form>
+
+      <footer class="login-footer">© 2026 WR Link System · Laboratory Quality Management</footer>
+    </section>
+  </main>
+  <script src="/js/login.js"></script>
+</body>
+</html>
