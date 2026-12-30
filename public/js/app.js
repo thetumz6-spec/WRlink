@@ -463,6 +463,7 @@
     const titles = {
       results: ['QC Results', 'QC RESULTS'],
       summary: ['QC Summary', 'QC SUMMARY'],
+      labReceive: ['จัดการรับผล Lab', 'LAB RESULT MANAGEMENT'],
       materials: ['ตั้งค่าน้ำยาควบคุม / Lot', 'SETTINGS · CONTROL MATERIALS'],
       analytes: ['ตั้งค่า Tests & เกณฑ์', 'SETTINGS · TESTS & CRITERIA'],
       sources: ['ตั้งค่าแหล่งข้อมูล', 'SETTINGS · DATA SOURCES'],
@@ -493,6 +494,8 @@
     } else if (view === 'summary') {
       loadSummary();
       requestAnimationFrame(() => summaryTable?.redraw(true));
+    } else if (view === 'labReceive') {
+      window.LabReceiveUI?.init();
     } else if (window.SettingsUI) {
       window.SettingsUI.render(view);
     }
@@ -2235,6 +2238,7 @@
     resizeTimer = setTimeout(() => {
       if (!$('#resultsView')?.classList.contains('hidden')) resultsTable?.redraw(true);
       if (!$('#summaryView')?.classList.contains('hidden')) summaryTable?.redraw(true);
+      if (!$('#labReceiveView')?.classList.contains('hidden')) window.LabReceiveUI?.redraw();
     }, 150);
   });
 

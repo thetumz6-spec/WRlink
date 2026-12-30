@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { authRoutes } from './routes/auth.routes.js';
 import { qcRoutes } from './routes/qc.routes.js';
 import { settingsRoutes } from './routes/settings.routes.js';
+import { labReceiveRoutes } from './routes/lab-receive.routes.js';
 import { verifySession } from './services/auth.service.js';
 import { getHospitalInfo } from './services/hospital.service.js';
 import { getConfig } from './config/env.js';
@@ -71,6 +72,7 @@ export function buildApp(options = {}) {
   app.register(authRoutes);
   app.register(qcRoutes);
   app.register(settingsRoutes);
+  app.register(labReceiveRoutes);
 
   app.setErrorHandler((error, request, reply) => {
     request.log.error(error);
