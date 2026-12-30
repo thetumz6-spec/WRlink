@@ -482,10 +482,7 @@
                   <span id="labDirtyBadge" class="lab-dirty-badge hidden">● ยังไม่บันทึก</span>
                 </div>
                 <div class="lab-action-right">
-                  <button type="button" id="labSaveBtn" class="secondary-button lab-btn-sm" title="บันทึกค่าที่แก้ไขลงฐานข้อมูล (F2)">
-                    💾 Save
-                  </button>
-                  <button type="button" id="labReportBtn" class="primary-button lab-btn-sm lab-btn-report" title="บันทึกชื่อผู้ตรวจวิเคราะห์ (Report By) วันที่ และเวลา (F3)">
+                  <button type="button" id="labReportBtn" class="primary-button lab-btn-sm lab-btn-report" title="บันทึกผลที่แก้ไขและบันทึกชื่อผู้ตรวจวิเคราะห์ (Report By) วันที่ และเวลา (F3)">
                     📋 Report
                   </button>
                   <button type="button" id="labApproveBtn" class="primary-button lab-btn-sm lab-btn-approve" title="บันทึกชื่อผู้ตรวจสอบ (Approve By) วันที่ เวลา และส่งผลเข้า HIS (F4)">
@@ -504,7 +501,7 @@
                   <input type="text" id="labItemSearchInput" class="lab-input-sm lab-item-search-input" placeholder="ค้นหาชื่อ Test / ค่าผล / Flag / Comment..." aria-label="ค้นหารายการผลตรวจในตาราง" />
                   <button type="button" id="labItemSearchClear" class="secondary-button lab-btn-sm" title="ล้างคำค้นหา">✕</button>
                 </div>
-                <span class="lab-shortcut-hint" title="คีย์ลัดหน้าจัดการผล Lab">F2:Save · F3:Report · F4:Approve · F5:Refresh · F6:Print</span>
+                <span class="lab-shortcut-hint" title="คีย์ลัดหน้าจัดการผล Lab">F3:Report · F4:Approve · F5:Refresh · F6:Print</span>
               </div>
 
               <!-- Result Items Table -->
@@ -522,13 +519,21 @@
                 </label>
               </div>
 
-              <!-- Collapsible Edit History -->
+              <!-- Collapsible Edit History & Activity Log -->
               <div id="labEditHistoryPanel" class="lab-history-panel hidden">
                 <div class="lab-history-head">
-                  <strong>ประวัติการแก้ไขผลตรวจ (held_result_edits)</strong>
+                  <div class="lab-history-tabs" role="tablist">
+                    <button type="button" class="lab-history-tab active" data-history-tab="edits">
+                      ประวัติแก้ไขผล (<span id="labEditTabCount">0</span>)
+                    </button>
+                    <button type="button" class="lab-history-tab" data-history-tab="logs">
+                      Log กิจกรรม (<span id="labLogTabCount">0</span>)
+                    </button>
+                  </div>
                   <button type="button" id="labCloseHistoryBtn" class="text-button">ซ่อน</button>
                 </div>
                 <div id="labEditHistoryBody" class="lab-history-body"></div>
+                <div id="labActivityLogBody" class="lab-history-body hidden"></div>
               </div>
             </div>
           </section>
@@ -648,6 +653,38 @@
         <div class="form-modal-actions">
           <button class="secondary-button" id="cancelFormModal" type="button">ยกเลิก</button>
           <button class="primary-button" id="saveFormModal" type="button">บันทึก <span aria-hidden="true">→</span></button>
+        </div>
+      </section>
+    </div>
+
+    <!-- ================= LAB REASON MODAL (ISO 15189 AUDIT) ================= -->
+    <div id="labReasonModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="labReasonTitle">
+      <section class="qc-detail-modal form-modal lab-reason-modal">
+        <div class="modal-header">
+          <div>
+            <p class="eyebrow">LIS AUDIT TRAIL · บันทึกเหตุผล</p>
+            <h2 id="labReasonTitle">ระบุเหตุผล</h2>
+          </div>
+          <button type="button" id="labReasonClose" class="modal-close" aria-label="ปิดหน้าต่าง">×</button>
+        </div>
+        <div class="lab-reason-body">
+          <p id="labReasonDesc" class="text-muted" style="margin:0 0 8px;font-size:13px;"></p>
+          <div id="labReasonSummary" class="lab-reason-summary hidden"></div>
+          <div class="lab-reason-chips" id="labReasonChips">
+            <button type="button" class="secondary-button lab-btn-sm" data-reason="ตรวจวิเคราะห์ซ้ำ (Repeat test)">ตรวจวิเคราะห์ซ้ำ</button>
+            <button type="button" class="secondary-button lab-btn-sm" data-reason="แก้ไขค่าผิดพลาดจากเครื่องตรวจ (Analyzer error)">ค่าเครื่องตรวจผิดพลาด</button>
+            <button type="button" class="secondary-button lab-btn-sm" data-reason="แก้ไขความผิดพลาดจากการบันทึกข้อมูล">แก้ไขการพิมพ์ผิด</button>
+            <button type="button" class="secondary-button lab-btn-sm" data-reason="เจาะเลือดตรวจใหม่ / สิ่งส่งตรวจไม่เหมาะสม">เจาะตรวจใหม่</button>
+          </div>
+          <label class="form-field" for="labReasonInput" style="margin-top:8px;">
+            <span>เหตุผล (จำเป็นต้องระบุเพื่อบันทึกใน Audit Log) *</span>
+            <textarea id="labReasonInput" rows="3" class="lab-reason-textarea" placeholder="ระบุเหตุผลในการแก้ไข / ยกเลิก Approve..." required></textarea>
+          </label>
+          <div id="labReasonError" class="form-error" style="min-height:18px;margin-top:4px;"></div>
+        </div>
+        <div class="form-modal-actions">
+          <button class="secondary-button" id="labReasonCancel" type="button">ยกเลิก</button>
+          <button class="primary-button" id="labReasonConfirm" type="button">ยืนยันและบันทึก Log</button>
         </div>
       </section>
     </div>

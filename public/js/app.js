@@ -463,7 +463,7 @@
     });
   })();
 
-  // ---------- page font / zoom scale (100% / 125% / 150%) ----------
+  // ---------- page font scale (100% / 125% / 150% — ขยายเฉพาะตัวอักษร ไม่ขยายโครงสร้างหน้าจอ) ----------
   (function initPageZoom() {
     const VALID_ZOOMS = new Set(['100', '125', '150']);
     const STORAGE_KEY = 'wrlink_page_zoom';
@@ -471,7 +471,10 @@
 
     function applyZoom(val) {
       const zoomVal = VALID_ZOOMS.has(String(val)) ? String(val) : '100';
-      document.documentElement.style.zoom = `${zoomVal}%`;
+      document.documentElement.style.zoom = '';
+      document.body.classList.remove('font-scale-125', 'font-scale-150');
+      if (zoomVal === '125') document.body.classList.add('font-scale-125');
+      else if (zoomVal === '150') document.body.classList.add('font-scale-150');
       if (selectEl && selectEl.value !== zoomVal) selectEl.value = zoomVal;
       try { localStorage.setItem(STORAGE_KEY, zoomVal); } catch {}
       requestAnimationFrame(() => {

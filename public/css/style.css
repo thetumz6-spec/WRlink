@@ -3175,6 +3175,32 @@ a:focus-visible,
   vertical-align: middle;
 }
 
+/* กระชับแถวและเซลล์ในตาราง Lab Receive (เอาช่องว่างเกินออก) */
+#labVisitTable .tabulator-header .tabulator-col .tabulator-col-content,
+#labItemsTable .tabulator-header .tabulator-col .tabulator-col-content {
+  padding: 5px 6px !important;
+}
+
+#labVisitTable .tabulator-tableholder .tabulator-table .tabulator-row,
+#labItemsTable .tabulator-tableholder .tabulator-table .tabulator-row {
+  min-height: 28px !important;
+}
+
+#labVisitTable .tabulator-tableholder .tabulator-table .tabulator-row .tabulator-cell,
+#labItemsTable .tabulator-tableholder .tabulator-table .tabulator-row .tabulator-cell {
+  padding: 2px 5px !important;
+  line-height: 1.2;
+}
+
+#labItemsTable .lab-pre-cell {
+  padding: 0;
+  line-height: 1.1;
+}
+
+#labItemsTable .lab-pre-date {
+  margin-top: 0;
+}
+
 .lab-pt-header {
   display: flex;
   gap: 14px;
@@ -3533,6 +3559,143 @@ body.theme-legacy .app-footer {
   background: linear-gradient(180deg, #edf2f8 0%, #dce4f0 100%);
   border-top: 1px solid #aebbd0;
   padding: 6px 18px;
+}
+
+/* ==========================================================================
+   Text-Only Font Scale (125% / 150%) — ขยายเฉพาะตัวอักษร โครงสร้างหน้าจอไม่ล้น
+   ========================================================================== */
+body.font-scale-125 {
+  font-size: 16.5px;
+}
+body.font-scale-125 .topbar h1 { font-size: 22px; }
+body.font-scale-125 .stat-head { font-size: 14px; }
+body.font-scale-125 .stat-card > strong { font-size: 24px; }
+body.font-scale-125 .section-heading h3 { font-size: 18px; }
+body.font-scale-125 .section-heading span { font-size: 14px; }
+body.font-scale-125 .lab-pt-col,
+body.font-scale-125 .lab-pt-signoff { font-size: 15px; }
+body.font-scale-125 .lab-input-sm,
+body.font-scale-125 .lab-btn-sm,
+body.font-scale-125 .lab-item-search-input { font-size: 15px !important; }
+body.font-scale-125 .tabulator,
+body.font-scale-125 .tabulator .tabulator-tableholder .tabulator-table .tabulator-row .tabulator-cell { font-size: 15.5px !important; }
+body.font-scale-125 .tabulator .tabulator-header { font-size: 14px !important; }
+body.font-scale-125 .lab-pre-val { font-size: 15px; }
+body.font-scale-125 .lab-pre-date { font-size: 11.5px; }
+body.font-scale-125 .mini-table,
+body.font-scale-125 .lab-history-table { font-size: 15px; }
+body.font-scale-125 .nav-item { font-size: 15.5px; }
+
+body.font-scale-150 {
+  font-size: 19px;
+}
+body.font-scale-150 .topbar h1 { font-size: 25px; }
+body.font-scale-150 .stat-head { font-size: 16px; }
+body.font-scale-150 .stat-card > strong { font-size: 27px; }
+body.font-scale-150 .section-heading h3 { font-size: 20px; }
+body.font-scale-150 .section-heading span { font-size: 15.5px; }
+body.font-scale-150 .lab-pt-col,
+body.font-scale-150 .lab-pt-signoff { font-size: 17px; }
+body.font-scale-150 .lab-input-sm,
+body.font-scale-150 .lab-btn-sm,
+body.font-scale-150 .lab-item-search-input { font-size: 17px !important; }
+body.font-scale-150 .tabulator,
+body.font-scale-150 .tabulator .tabulator-tableholder .tabulator-table .tabulator-row .tabulator-cell { font-size: 18px !important; }
+body.font-scale-150 .tabulator .tabulator-header { font-size: 16px !important; }
+body.font-scale-150 .lab-pre-val { font-size: 17.5px; }
+body.font-scale-150 .lab-pre-date { font-size: 13px; }
+body.font-scale-150 .mini-table,
+body.font-scale-150 .lab-history-table { font-size: 17px; }
+body.font-scale-150 .nav-item { font-size: 17.5px; }
+
+/* Audit Trail Tabs, Activity Log Badges & Reason Modal */
+.lab-history-tabs {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.lab-history-tab {
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.lab-history-tab.active {
+  background: var(--primary-soft);
+  border-color: var(--primary-border);
+  color: var(--primary);
+}
+
+.lab-log-badge {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--line);
+  color: var(--ink-secondary);
+}
+
+.lab-log-badge.log-edit,
+.lab-log-badge.log-edit_flag {
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+  color: var(--warn-ink);
+}
+
+.lab-log-badge.log-report {
+  background: var(--primary-soft);
+  border-color: var(--primary-border);
+  color: var(--primary);
+}
+
+.lab-log-badge.log-approve {
+  background: var(--pass-bg);
+  border-color: var(--pass-border);
+  color: var(--pass-ink);
+}
+
+.lab-log-badge.log-unapprove,
+.lab-log-badge.log-reset {
+  background: var(--out-bg);
+  border-color: var(--out-border);
+  color: var(--out-ink);
+}
+
+.lab-reason-modal {
+  max-width: 520px;
+}
+
+.lab-reason-summary {
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.lab-reason-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lab-reason-textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  resize: vertical;
+  font-size: 13px;
 }
 
 .lab-panel-head {

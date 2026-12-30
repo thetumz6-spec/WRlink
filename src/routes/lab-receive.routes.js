@@ -24,6 +24,71 @@ function actorNameOf(user) {
   return String(user?.display_name || user?.username || '').trim() || 'unknown';
 }
 
+let auditSchemaEnsured = false;
+
+/** สร้างตาราง lab_activity_log และคอลัมน์ reason บน held_result_edits อัตโนมัติหากยังไม่มี */
+async function ensureAuditSchema(conn, db) {
+  if (auditSchemaEnsured) return;
+  try {
+    await conn.query(
+      `CREATE TABLE IF NOT EXISTS ${db}.lab_activity_log (
+        log_id BIGINT(20) NOT NULL AUTO_INCREMENT,
+        held_id BIGINT(20) NOT NULL,
+        lab_number VARCHAR(50) NOT NULL DEFAULT '',
+        hn VARCHAR(20) NULL,
+        action_type VARCHAR(30) NOT NULL,
+        test_name VARCHAR(100) NULL,
+        old_value VARCHAR(255) NULL,
+        new_value VARCHAR(255) NULL,
+        reason VARCHAR(500) NULL,
+        detail VARCHAR(500) NULL,
+        actor_code VARCHAR(50) NULL,
+        actor_name VARCHAR(150) NOT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (log_id),
+        KEY idx_lab_activity_held (held_id, created_at),
+        KEY idx_lab_activity_ln (lab_number)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
+    );
+
+    const cols = await conn.query(`SHOW COLUMNS FROM ${db}.held_result_edits LIKE 'reason'`);
+    if (!cols.length) {
+      await conn.query(`ALTER TABLE ${db}.held_result_edits ADD COLUMN reason VARCHAR(500) NULL AFTER new_value`);
+    }
+    auditSchemaEnsured = true;
+  } catch {
+    // ปล่อยผ่านถ้าไม่มีสิทธิ์ DDL
+  }
+}
+
+async function writeActivityLog(conn, db, {
+  heldId, labNumber = '', hn = null, actionType,
+  testName = null, oldValue = null, newValue = null,
+  reason = null, detail = null, user = null
+}) {
+  try {
+    await ensureAuditSchema(conn, db);
+    await conn.query(
+      `INSERT INTO ${db}.lab_activity_log
+       (held_id, lab_number, hn, action_type, test_name, old_value, new_value, reason, detail, actor_code, actor_name, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())`,
+      [
+        heldId,
+        String(labNumber || '').slice(0, 50),
+        hn ? String(hn).slice(0, 20) : null,
+        String(actionType || '').slice(0, 30),
+        testName ? String(testName).slice(0, 100) : null,
+        oldValue !== null && oldValue !== undefined ? String(oldValue).slice(0, 255) : null,
+        newValue !== null && newValue !== undefined ? String(newValue).slice(0, 255) : null,
+        reason ? String(reason).trim().slice(0, 500) : null,
+        detail ? String(detail).trim().slice(0, 500) : null,
+        user?.username ? String(user.username).slice(0, 50) : null,
+        actorNameOf(user)
+      ]
+    );
+  } catch {}
+}
+
 function formatVisitRow(row) {
   const totalItems = Number(row.total_items || 0);
   const reportedItems = Number(row.reported_items || 0);
@@ -42,6 +107,9 @@ function formatVisitRow(row) {
   return {
     held_id: Number(row.held_id),
     device_code: row.device_code || '',
+    device_name: row.device_name || row.device_code || '',
+    device_model: row.device_model || '',
+    facility_location: row.facility_location || '',
     lab_number: row.lab_number || '',
     received_at: row.received_at || null,
     status: row.status || 'pending',
@@ -79,8 +147,10 @@ function formatVisitRow(row) {
 }
 
 async function fetchVisitDetail(conn, db, heldId) {
+  await ensureAuditSchema(conn, db);
   const visitRows = await conn.query(
-    `SELECT h.held_id, h.device_code, h.lab_number, h.received_at, h.status,
+    `SELECT h.held_id, h.device_code, dm.device_name, dm.device_model, dm.facility_location,
+            h.lab_number, h.received_at, h.status,
             h.approved_by, h.approved_at, h.review_note, h.his_sent_at,
             h.hn, h.an, h.vn, h.patient_name, h.sex, h.birthdate, h.ward_name,
             h.diag, h.height_cm, h.weight_kg, h.patient_type, h.clinician,
@@ -91,6 +161,7 @@ async function fetchVisitDetail(conn, db, heldId) {
             SUM(CASE WHEN i.action_status = 'approved' THEN 1 ELSE 0 END) AS approved_items,
             SUM(CASE WHEN i.edit = 'Y' THEN 1 ELSE 0 END) AS edited_items
      FROM ${db}.held_results h
+     LEFT JOIN ${db}.devices_master dm ON dm.device_code = h.device_code
      LEFT JOIN ${db}.held_result_items i ON i.held_id = h.held_id
      WHERE h.held_id = ?
      GROUP BY h.held_id`,
@@ -107,15 +178,40 @@ async function fetchVisitDetail(conn, db, heldId) {
     [heldId]
   );
 
-  const edits = await conn.query(
-    `SELECT e.edit_id, e.item_id, i.test_name, e.old_value, e.new_value, e.edited_by, e.edited_at
-     FROM ${db}.held_result_edits e
-     JOIN ${db}.held_result_items i ON i.item_id = e.item_id
-     WHERE i.held_id = ?
-     ORDER BY e.edited_at DESC, e.edit_id DESC
-     LIMIT 100`,
-    [heldId]
-  );
+  let edits = [];
+  try {
+    edits = await conn.query(
+      `SELECT e.edit_id, e.item_id, i.test_name, e.old_value, e.new_value, e.reason, e.edited_by, e.edited_at
+       FROM ${db}.held_result_edits e
+       JOIN ${db}.held_result_items i ON i.item_id = e.item_id
+       WHERE i.held_id = ?
+       ORDER BY e.edited_at DESC, e.edit_id DESC
+       LIMIT 100`,
+      [heldId]
+    );
+  } catch {
+    edits = await conn.query(
+      `SELECT e.edit_id, e.item_id, i.test_name, e.old_value, e.new_value, NULL AS reason, e.edited_by, e.edited_at
+       FROM ${db}.held_result_edits e
+       JOIN ${db}.held_result_items i ON i.item_id = e.item_id
+       WHERE i.held_id = ?
+       ORDER BY e.edited_at DESC, e.edit_id DESC
+       LIMIT 100`,
+      [heldId]
+    );
+  }
+
+  let activityLogs = [];
+  try {
+    activityLogs = await conn.query(
+      `SELECT log_id, action_type, test_name, old_value, new_value, reason, detail, actor_code, actor_name, created_at
+       FROM ${db}.lab_activity_log
+       WHERE held_id = ?
+       ORDER BY created_at DESC, log_id DESC
+       LIMIT 150`,
+      [heldId]
+    );
+  } catch {}
 
   const visit = formatVisitRow(visitRows[0]);
 
@@ -237,31 +333,45 @@ async function fetchVisitDetail(conn, db, heldId) {
       test_name: e.test_name || '',
       old_value: e.old_value ?? '',
       new_value: e.new_value ?? '',
+      reason: e.reason || '',
       edited_by: e.edited_by || '',
       edited_at: e.edited_at || null
+    })),
+    activityLogs: activityLogs.map((l) => ({
+      log_id: Number(l.log_id),
+      action_type: l.action_type || '',
+      test_name: l.test_name || '',
+      old_value: l.old_value ?? '',
+      new_value: l.new_value ?? '',
+      reason: l.reason || '',
+      detail: l.detail || '',
+      actor_code: l.actor_code || '',
+      actor_name: l.actor_name || '',
+      created_at: l.created_at || null
     }))
   };
 }
 
-/** บันทึกรายการที่แก้ไข (ใช้ร่วมกันระหว่าง /save และ /report) */
-async function applyItemEdits(conn, db, heldId, itemsPayload, actorName) {
-  if (!Array.isArray(itemsPayload) || !itemsPayload.length) return 0;
+/** บันทึกรายการที่แก้ไข (ใช้ร่วมกันระหว่าง /save และ /report) — ห้ามแก้รายการที่ Approve แล้ว และบังคับระบุเหตุผลเมื่อแก้ค่าผลตรวจ */
+async function applyItemEdits(conn, db, heldId, itemsPayload, user, editReason = '', visitMeta = {}) {
+  if (!Array.isArray(itemsPayload) || !itemsPayload.length) return { updatedCount: 0, valueChangedCount: 0 };
 
+  const actorName = actorNameOf(user);
+  const cleanReason = String(editReason || '').trim();
   const existingRows = await conn.query(
-    `SELECT item_id, result_value, flag, comment, action_status
+    `SELECT item_id, test_name, result_value, flag, comment, action_status
      FROM ${db}.held_result_items
      WHERE held_id = ?`,
     [heldId]
   );
   const existingMap = new Map(existingRows.map((r) => [Number(r.item_id), r]));
-  let updatedCount = 0;
 
+  const pendingChanges = [];
   for (const patch of itemsPayload) {
     const itemId = positiveInt(patch?.item_id);
     if (!itemId) continue;
     const current = existingMap.get(itemId);
     if (!current) continue;
-    if (current.action_status === 'approved') continue;
 
     const nextResult = patch.result_value !== undefined ? String(patch.result_value ?? '').trim() : String(current.result_value ?? '');
     const nextFlag = patch.flag !== undefined ? String(patch.flag ?? '').trim().slice(0, 20) : String(current.flag ?? '');
@@ -275,24 +385,74 @@ async function applyItemEdits(conn, db, heldId, itemsPayload, actorName) {
     const anyChanged = valueChanged || nextFlag !== oldFlag || nextComment !== oldComment;
     if (!anyChanged) continue;
 
-    if (valueChanged) {
+    if (current.action_status === 'approved') {
+      const err = new Error(`รายการ "${current.test_name}" ถูก Approve แล้ว ห้ามแก้ไขผล (ต้องกด Unapprove พร้อมระบุเหตุผลก่อน)`);
+      err.statusCode = 400;
+      throw err;
+    }
+
+    pendingChanges.push({
+      itemId,
+      testName: current.test_name,
+      oldResult,
+      nextResult,
+      oldFlag,
+      nextFlag,
+      nextComment,
+      valueChanged
+    });
+  }
+
+  const valueChangedCount = pendingChanges.filter((c) => c.valueChanged).length;
+  if (valueChangedCount > 0 && cleanReason.length < 2) {
+    const err = new Error('กรุณาระบุเหตุผลในการแก้ไขค่าผลตรวจ (อย่างน้อย 2 ตัวอักษร)');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  for (const ch of pendingChanges) {
+    if (ch.valueChanged) {
       await conn.query(
-        `INSERT INTO ${db}.held_result_edits (item_id, old_value, new_value, edited_by, edited_at)
-         VALUES (?, ?, ?, ?, NOW())`,
-        [itemId, oldResult, nextResult, actorName]
+        `INSERT INTO ${db}.held_result_edits (item_id, old_value, new_value, reason, edited_by, edited_at)
+         VALUES (?, ?, ?, ?, ?, NOW())`,
+        [ch.itemId, ch.oldResult, ch.nextResult, cleanReason, actorName]
       );
+      await writeActivityLog(conn, db, {
+        heldId,
+        labNumber: visitMeta.lab_number,
+        hn: visitMeta.hn,
+        actionType: 'EDIT',
+        testName: ch.testName,
+        oldValue: ch.oldResult,
+        newValue: ch.nextResult,
+        reason: cleanReason,
+        detail: `แก้ไขค่า ${ch.testName}: ${ch.oldResult} → ${ch.nextResult}`,
+        user
+      });
+    } else if (ch.nextFlag !== ch.oldFlag) {
+      await writeActivityLog(conn, db, {
+        heldId,
+        labNumber: visitMeta.lab_number,
+        hn: visitMeta.hn,
+        actionType: 'EDIT_FLAG',
+        testName: ch.testName,
+        oldValue: ch.oldFlag,
+        newValue: ch.nextFlag,
+        reason: cleanReason || null,
+        detail: `เปลี่ยน Flag ${ch.testName}: ${ch.oldFlag || '-'} → ${ch.nextFlag || '-'}`,
+        user
+      });
     }
 
     await conn.query(
       `UPDATE ${db}.held_result_items
        SET result_value = ?, flag = ?, comment = ?, edit = 'Y', edited_by = ?, edited_at = NOW()
        WHERE item_id = ? AND held_id = ?`,
-      [nextResult, nextFlag, nextComment, actorName, itemId, heldId]
+      [ch.nextResult, ch.nextFlag, ch.nextComment, actorName, ch.itemId, heldId]
     );
-    updatedCount += 1;
   }
 
-  return updatedCount;
+  return { updatedCount: pendingChanges.length, valueChangedCount };
 }
 
 export async function labReceiveRoutes(app) {
@@ -337,10 +497,11 @@ export async function labReceiveRoutes(app) {
       } else if (searchField === 'patient_name') {
         where.push('h.patient_name LIKE ?'); params.push(like);
       } else if (searchField === 'device_code') {
-        where.push('h.device_code LIKE ?'); params.push(like);
+        where.push('(h.device_code LIKE ? OR dm.device_name LIKE ? OR dm.facility_location LIKE ?)');
+        params.push(like, like, like);
       } else {
-        where.push('(h.vn LIKE ? OR h.hn LIKE ? OR h.an LIKE ? OR h.lab_number LIKE ? OR h.patient_name LIKE ? OR h.device_code LIKE ? OR h.lab_name LIKE ?)');
-        params.push(like, like, like, like, like, like, like);
+        where.push('(h.vn LIKE ? OR h.hn LIKE ? OR h.an LIKE ? OR h.lab_number LIKE ? OR h.patient_name LIKE ? OR h.device_code LIKE ? OR dm.facility_location LIKE ? OR h.lab_name LIKE ?)');
+        params.push(like, like, like, like, like, like, like, like);
       }
     }
 
@@ -348,7 +509,8 @@ export async function labReceiveRoutes(app) {
     const pool = getPool();
 
     const rows = await pool.query(
-      `SELECT h.held_id, h.device_code, h.lab_number, h.received_at, h.status,
+      `SELECT h.held_id, h.device_code, dm.device_name, dm.device_model, dm.facility_location,
+              h.lab_number, h.received_at, h.status,
               h.approved_by, h.approved_at, h.review_note, h.his_sent_at,
               h.hn, h.an, h.vn, h.patient_name, h.sex, h.birthdate, h.ward_name,
               h.diag, h.height_cm, h.weight_kg, h.patient_type, h.clinician,
@@ -359,6 +521,7 @@ export async function labReceiveRoutes(app) {
               SUM(CASE WHEN i.action_status = 'approved' THEN 1 ELSE 0 END) AS approved_items,
               SUM(CASE WHEN i.edit = 'Y' THEN 1 ELSE 0 END) AS edited_items
        FROM ${db}.held_results h
+       LEFT JOIN ${db}.devices_master dm ON dm.device_code = h.device_code
        LEFT JOIN ${db}.held_result_items i ON i.held_id = h.held_id
        ${whereSql}
        GROUP BY h.held_id
@@ -397,20 +560,20 @@ export async function labReceiveRoutes(app) {
     const heldId = positiveInt(request.params?.heldId);
     if (!heldId) return bad(reply, 400, 'รหัส held_id ไม่ถูกต้อง');
 
-    const { items = [], lab_comment, review_note } = request.body || {};
+    const { items = [], lab_comment, review_note, edit_reason } = request.body || {};
     const db = getLabDbName();
-    const actorName = actorNameOf(request.user);
     const conn = await getPool().getConnection();
 
     try {
+      await ensureAuditSchema(conn, db);
       await conn.beginTransaction();
-      const exists = await conn.query(`SELECT held_id FROM ${db}.held_results WHERE held_id = ? FOR UPDATE`, [heldId]);
+      const exists = await conn.query(`SELECT held_id, lab_number, hn FROM ${db}.held_results WHERE held_id = ? FOR UPDATE`, [heldId]);
       if (!exists.length) {
         await conn.rollback();
         return bad(reply, 404, 'ไม่พบรายการผล Lab นี้');
       }
 
-      const updatedCount = await applyItemEdits(conn, db, heldId, items, actorName);
+      const { updatedCount } = await applyItemEdits(conn, db, heldId, items, request.user, edit_reason, exists[0]);
 
       if (lab_comment !== undefined || review_note !== undefined) {
         const sets = [];
@@ -438,21 +601,22 @@ export async function labReceiveRoutes(app) {
     const heldId = positiveInt(request.params?.heldId);
     if (!heldId) return bad(reply, 400, 'รหัส held_id ไม่ถูกต้อง');
 
-    const { itemIds, items = [], lab_comment, review_note } = request.body || {};
+    const { itemIds, items = [], lab_comment, review_note, edit_reason } = request.body || {};
     const db = getLabDbName();
     const actorName = actorNameOf(request.user);
     const conn = await getPool().getConnection();
 
     try {
+      await ensureAuditSchema(conn, db);
       await conn.beginTransaction();
-      const exists = await conn.query(`SELECT held_id FROM ${db}.held_results WHERE held_id = ? FOR UPDATE`, [heldId]);
+      const exists = await conn.query(`SELECT held_id, lab_number, hn FROM ${db}.held_results WHERE held_id = ? FOR UPDATE`, [heldId]);
       if (!exists.length) {
         await conn.rollback();
         return bad(reply, 404, 'ไม่พบรายการผล Lab นี้');
       }
 
-      // บันทึกการแก้ไขค้างไว้ก่อนรายงานผลเสมอ
-      await applyItemEdits(conn, db, heldId, items, actorName);
+      // บันทึกการแก้ไขค้างไว้ก่อนรายงานผลเสมอ (บังคับระบุเหตุผลถ้ามีการแก้ไขค่าผล)
+      await applyItemEdits(conn, db, heldId, items, request.user, edit_reason, exists[0]);
 
       const cleanIds = Array.isArray(itemIds) ? itemIds.map(positiveInt).filter(Boolean) : [];
       let reportRes;
@@ -480,6 +644,16 @@ export async function labReceiveRoutes(app) {
       vals.push(heldId);
 
       await conn.query(`UPDATE ${db}.held_results SET ${sets.join(', ')} WHERE held_id = ?`, vals);
+
+      await writeActivityLog(conn, db, {
+        heldId,
+        labNumber: exists[0].lab_number,
+        hn: exists[0].hn,
+        actionType: 'REPORT',
+        reason: edit_reason || null,
+        detail: `รายงานผล (Report By: ${actorName}) จำนวน ${Number(reportRes?.affectedRows || 0)} รายการ`,
+        user: request.user
+      });
 
       await conn.commit();
       // Report บันทึกเฉพาะชื่อผู้ตรวจวิเคราะห์ (released_by) และวันที่/เวลา (released_at) ใน labdb
@@ -589,12 +763,22 @@ export async function labReceiveRoutes(app) {
         });
         if (hisSync.synced) {
           await conn.query(`UPDATE ${db}.held_results SET his_sent_at = NOW() WHERE held_id = ?`, [heldId]);
-          detail = await fetchVisitDetail(conn, db, heldId);
         }
       } catch (hisErr) {
         request.log.error(hisErr, 'HIS sync failed on approve');
         hisSync = { synced: false, reason: hisErr?.message || 'เชื่อมต่อ HIS ไม่สำเร็จ' };
       }
+
+      await writeActivityLog(conn, db, {
+        heldId,
+        labNumber: detail.visit.lab_number,
+        hn: detail.visit.hn,
+        actionType: 'APPROVE',
+        reason: review_note || null,
+        detail: `อนุมัติผล (Approve By: ${actorName}) ${Number(approveRes?.affectedRows || 0)} รายการ${hisSync.synced ? ` · ส่ง HIS แล้ว (${hisSync.labresultUpserted} รายการ)` : ''}`,
+        user: request.user
+      });
+      detail = await fetchVisitDetail(conn, db, heldId);
 
       return ok({ ...detail, approvedCount: Number(approveRes?.affectedRows || 0), hisSync });
     } catch (err) {
@@ -605,19 +789,24 @@ export async function labReceiveRoutes(app) {
     }
   });
 
-  // 6) ยกเลิก Approve (Unapprove) เพื่อกลับไปแก้ไขหรือ Report ใหม่ได้
+  // 6) ยกเลิก Approve (Unapprove) เพื่อกลับไปแก้ไขหรือ Report ใหม่ได้ — บังคับระบุเหตุผล
   app.post('/api/lab-receive/visits/:heldId/unapprove', async (request, reply) => {
     if (!canWrite(request.user)) return bad(reply, 403, 'สิทธิ์ Viewer ไม่สามารถยกเลิก Approve ได้');
     const heldId = positiveInt(request.params?.heldId);
     if (!heldId) return bad(reply, 400, 'รหัส held_id ไม่ถูกต้อง');
 
-    const { itemIds } = request.body || {};
+    const { itemIds, reason } = request.body || {};
+    const cleanReason = String(reason || '').trim();
+    if (cleanReason.length < 2) {
+      return bad(reply, 400, 'กรุณาระบุเหตุผลในการยกเลิก Approve เพื่อแก้ไขผล (อย่างน้อย 2 ตัวอักษร)');
+    }
     const db = getLabDbName();
     const conn = await getPool().getConnection();
 
     try {
+      await ensureAuditSchema(conn, db);
       await conn.beginTransaction();
-      const exists = await conn.query(`SELECT held_id FROM ${db}.held_results WHERE held_id = ? FOR UPDATE`, [heldId]);
+      const exists = await conn.query(`SELECT held_id, lab_number, hn FROM ${db}.held_results WHERE held_id = ? FOR UPDATE`, [heldId]);
       if (!exists.length) {
         await conn.rollback();
         return bad(reply, 404, 'ไม่พบรายการผล Lab นี้');
@@ -660,6 +849,16 @@ export async function labReceiveRoutes(app) {
         await conn.query(`UPDATE ${db}.held_results SET status = 'pending' WHERE held_id = ?`, [heldId]);
       }
 
+      await writeActivityLog(conn, db, {
+        heldId,
+        labNumber: exists[0].lab_number,
+        hn: exists[0].hn,
+        actionType: 'UNAPPROVE',
+        reason: cleanReason,
+        detail: `ยกเลิก Approve เพื่อแก้ไขผล (${Number(unapproveRes?.affectedRows || 0)} รายการ)`,
+        user: request.user
+      });
+
       await conn.commit();
       let detail = await fetchVisitDetail(conn, db, heldId);
 
@@ -689,19 +888,24 @@ export async function labReceiveRoutes(app) {
     }
   });
 
-  // 7) ย้อนกลับค่าเริ่มต้น (Reset to original machine values)
+  // 7) ย้อนกลับค่าเริ่มต้น (Reset to original machine values) — บังคับระบุเหตุผล
   app.post('/api/lab-receive/visits/:heldId/reset', async (request, reply) => {
     if (!canWrite(request.user)) return bad(reply, 403, 'สิทธิ์ Viewer ไม่สามารถรีเซ็ตผลตรวจได้');
     const heldId = positiveInt(request.params?.heldId);
     if (!heldId) return bad(reply, 400, 'รหัส held_id ไม่ถูกต้อง');
 
-    const { itemIds } = request.body || {};
+    const { itemIds, reason } = request.body || {};
+    const cleanReason = String(reason || '').trim();
+    if (cleanReason.length < 2) {
+      return bad(reply, 400, 'กรุณาระบุเหตุผลในการย้อนกลับค่าเริ่มต้น (อย่างน้อย 2 ตัวอักษร)');
+    }
     const db = getLabDbName();
     const conn = await getPool().getConnection();
 
     try {
+      await ensureAuditSchema(conn, db);
       await conn.beginTransaction();
-      const exists = await conn.query(`SELECT held_id FROM ${db}.held_results WHERE held_id = ? FOR UPDATE`, [heldId]);
+      const exists = await conn.query(`SELECT held_id, lab_number, hn FROM ${db}.held_results WHERE held_id = ? FOR UPDATE`, [heldId]);
       if (!exists.length) {
         await conn.rollback();
         return bad(reply, 404, 'ไม่พบรายการผล Lab นี้');
@@ -723,7 +927,7 @@ export async function labReceiveRoutes(app) {
       const approvedList = targetItems.filter((it) => it.action_status === 'approved');
       if (approvedList.length) {
         await conn.rollback();
-        return bad(reply, 400, 'มีรายการที่ Approve แล้ว กรุณากด Unapprove ก่อนย้อนกลับค่าเริ่มต้น');
+        return bad(reply, 400, 'มีรายการที่ Approve แล้ว กรุณากด Unapprove พร้อมระบุเหตุผลก่อนย้อนกลับค่าเริ่มต้น');
       }
 
       let resetCount = 0;
@@ -739,7 +943,6 @@ export async function labReceiveRoutes(app) {
              WHERE item_id = ? AND held_id = ?`,
             [firstEdit[0].old_value, item.item_id, heldId]
           );
-          await conn.query(`DELETE FROM ${db}.held_result_edits WHERE item_id = ?`, [item.item_id]);
         } else {
           await conn.query(
             `UPDATE ${db}.held_result_items
@@ -768,6 +971,16 @@ export async function labReceiveRoutes(app) {
         );
       }
 
+      await writeActivityLog(conn, db, {
+        heldId,
+        labNumber: exists[0].lab_number,
+        hn: exists[0].hn,
+        actionType: 'RESET',
+        reason: cleanReason,
+        detail: `ย้อนกลับค่าเริ่มต้นจากเครื่องตรวจ (${resetCount} รายการ)`,
+        user: request.user
+      });
+
       await conn.commit();
       const detail = await fetchVisitDetail(conn, db, heldId);
       return ok({ ...detail, resetCount });
@@ -777,5 +990,24 @@ export async function labReceiveRoutes(app) {
     } finally {
       conn.release();
     }
+  });
+
+  // 8) บันทึก Log กิจกรรมการพิมพ์ใบรายงานผล
+  app.post('/api/lab-receive/visits/:heldId/log-print', async (request, reply) => {
+    const heldId = positiveInt(request.params?.heldId);
+    if (!heldId) return bad(reply, 400, 'รหัส held_id ไม่ถูกต้อง');
+    const db = getLabDbName();
+    const pool = getPool();
+    const rows = await pool.query(`SELECT held_id, lab_number, hn FROM ${db}.held_results WHERE held_id = ? LIMIT 1`, [heldId]);
+    if (!rows.length) return bad(reply, 404, 'ไม่พบรายการผล Lab นี้');
+    await writeActivityLog(pool, db, {
+      heldId,
+      labNumber: rows[0].lab_number,
+      hn: rows[0].hn,
+      actionType: 'PRINT',
+      detail: 'พิมพ์ใบรายงานผลตรวจ Lab',
+      user: request.user
+    });
+    return ok({ logged: true });
   });
 }

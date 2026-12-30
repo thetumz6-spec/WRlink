@@ -27,8 +27,7 @@
   let navDebounceTimer = null;
 
   function getZoomScale() {
-    const z = parseFloat(document.documentElement.style.zoom || '100');
-    return Number.isFinite(z) && z > 0 ? z / 100 : 1;
+    return 1;
   }
 
   function calcVisitTableHeight() {
@@ -204,9 +203,9 @@
   function updateDirtyUI() {
     const hasDirty = dirtyItems.size > 0 || notesDirty;
     const badge = $('#labDirtyBadge');
-    const saveBtn = $('#labSaveBtn');
+    const reportBtn = $('#labReportBtn');
     if (badge) badge.classList.toggle('hidden', !hasDirty);
-    if (saveBtn) saveBtn.classList.toggle('lab-save-pulse', hasDirty);
+    if (reportBtn) reportBtn.classList.toggle('lab-save-pulse', hasDirty);
     updateActionButtons();
   }
 
@@ -220,7 +219,13 @@
     const resetBtn = $('#labResetBtn');
     const printBtn = $('#labPrintBtn');
 
-    if (printBtn) printBtn.disabled = !visit;
+    const isApproved = Boolean(visit && (visit.workflow_status === 'approved' || visit.status === 'approved'));
+    if (printBtn) {
+      printBtn.disabled = busy || !isApproved;
+      printBtn.title = isApproved
+        ? 'พิมพ์ใบรายงานผลตรวจ (F6)'
+        : 'ต้องกด Approve ผลตรวจให้เรียบร้อยก่อนจึงจะพิมพ์ได้';
+    }
 
     if (!visit || !canWrite) {
       [saveBtn, reportBtn, approveBtn, unapproveBtn, resetBtn].forEach((btn) => { if (btn) btn.disabled = true; });
@@ -287,6 +292,11 @@
            </div>
          </div>`;
 
+    const deviceLabel = [
+      visit.device_model || visit.device_name || visit.device_code || '—',
+      visit.facility_location ? `(${visit.facility_location})` : ''
+    ].filter(Boolean).join(' ');
+
     container.innerHTML = `
       <div class="lab-pt-header">
         ${photoHtml}
@@ -299,7 +309,7 @@
           </div>
           <div class="lab-pt-col">
             <div class="lab-pt-row"><span class="lbl">Lab No.:</span><span class="val highlight">${escapeHtml(visit.lab_number || '—')}</span></div>
-            <div class="lab-pt-row"><span class="lbl">เครื่องตรวจ:</span><span class="val">${escapeHtml(visit.device_code || '—')}</span></div>
+            <div class="lab-pt-row"><span class="lbl">เครื่อง / แผนก:</span><span class="val" title="${escapeHtml(visit.device_code || '')}">${escapeHtml(deviceLabel)}</span></div>
             <div class="lab-pt-row"><span class="lbl">รายการ Lab:</span><span class="val">${escapeHtml(visit.lab_name || visit.labcode || '—')}</span></div>
             <div class="lab-pt-row"><span class="lbl">แพทย์ / สิทธิ:</span><span class="val">${escapeHtml(visit.clinician || '—')} · ${escapeHtml(visit.patient_type || '—')}</span></div>
           </div>
@@ -330,42 +340,153 @@
     }
   }
 
-  function renderEditHistory(edits) {
-    const list = Array.isArray(edits) ? edits : [];
-    const countEl = $('#labHistoryCount');
-    const bodyEl = $('#labEditHistoryBody');
-    if (countEl) countEl.textContent = String(list.length);
-    if (!bodyEl) return;
+  function renderEditHistory(edits, activityLogs = []) {
+    const editList = Array.isArray(edits) ? edits : [];
+    const logList = Array.isArray(activityLogs) ? activityLogs : [];
+    const totalCount = editList.length + logList.length;
 
-    if (!list.length) {
-      bodyEl.innerHTML = '<div class="text-muted" style="padding:8px 4px;">ยังไม่มีประวัติการแก้ไขค่าผลตรวจ</div>';
-      return;
+    const countEl = $('#labHistoryCount');
+    const editTabCount = $('#labEditTabCount');
+    const logTabCount = $('#labLogTabCount');
+    const editBodyEl = $('#labEditHistoryBody');
+    const logBodyEl = $('#labActivityLogBody');
+
+    if (countEl) countEl.textContent = String(totalCount);
+    if (editTabCount) editTabCount.textContent = String(editList.length);
+    if (logTabCount) logTabCount.textContent = String(logList.length);
+
+    if (editBodyEl) {
+      if (!editList.length) {
+        editBodyEl.innerHTML = '<div class="text-muted" style="padding:8px 4px;">ยังไม่มีประวัติการแก้ไขค่าผลตรวจ</div>';
+      } else {
+        editBodyEl.innerHTML = `
+          <table class="lab-history-table">
+            <thead>
+              <tr>
+                <th>Test</th>
+                <th>ค่าเดิม</th>
+                <th>ค่าใหม่</th>
+                <th>เหตุผล</th>
+                <th>ผู้แก้ไข</th>
+                <th>เวลา</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${editList.map((e) => `
+                <tr>
+                  <td><b>${escapeHtml(e.test_name)}</b></td>
+                  <td>${escapeHtml(e.old_value)}</td>
+                  <td class="positive"><b>${escapeHtml(e.new_value)}</b></td>
+                  <td>${escapeHtml(e.reason || '—')}</td>
+                  <td>${escapeHtml(e.edited_by)}</td>
+                  <td>${escapeHtml(formatDateTime(e.edited_at))}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+      }
     }
 
-    bodyEl.innerHTML = `
-      <table class="lab-history-table">
-        <thead>
-          <tr>
-            <th>Test</th>
-            <th>ค่าเดิม</th>
-            <th>ค่าใหม่</th>
-            <th>ผู้แก้ไข</th>
-            <th>เวลา</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${list.map((e) => `
-            <tr>
-              <td><b>${escapeHtml(e.test_name)}</b></td>
-              <td>${escapeHtml(e.old_value)}</td>
-              <td class="positive"><b>${escapeHtml(e.new_value)}</b></td>
-              <td>${escapeHtml(e.edited_by)}</td>
-              <td>${escapeHtml(formatDateTime(e.edited_at))}</td>
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>
-    `;
+    if (logBodyEl) {
+      if (!logList.length) {
+        logBodyEl.innerHTML = '<div class="text-muted" style="padding:8px 4px;">ยังไม่มี Log กิจกรรมสำหรับรายการนี้</div>';
+      } else {
+        logBodyEl.innerHTML = `
+          <table class="lab-history-table">
+            <thead>
+              <tr>
+                <th>เวลา</th>
+                <th>กิจกรรม</th>
+                <th>รายละเอียด</th>
+                <th>เหตุผล</th>
+                <th>ผู้ดำเนินการ</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${logList.map((l) => `
+                <tr>
+                  <td style="white-space:nowrap;">${escapeHtml(formatDateTime(l.created_at))}</td>
+                  <td><span class="lab-log-badge log-${escapeHtml(String(l.action_type || '').toLowerCase())}">${escapeHtml(l.action_type)}</span></td>
+                  <td>${escapeHtml(l.detail || (l.test_name ? `${l.test_name}: ${l.old_value} → ${l.new_value}` : '—'))}</td>
+                  <td>${escapeHtml(l.reason || '—')}</td>
+                  <td>${escapeHtml(l.actor_name)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+      }
+    }
+  }
+
+  function promptReasonModal({ title, description, summaryHtml = '', confirmLabel = 'ยืนยันและบันทึก Log' }) {
+    return new Promise((resolve) => {
+      const modal = $('#labReasonModal');
+      const titleEl = $('#labReasonTitle');
+      const descEl = $('#labReasonDesc');
+      const sumEl = $('#labReasonSummary');
+      const inputEl = $('#labReasonInput');
+      const errEl = $('#labReasonError');
+      const confirmBtn = $('#labReasonConfirm');
+      const cancelBtn = $('#labReasonCancel');
+      const closeBtn = $('#labReasonClose');
+      const chipsWrap = $('#labReasonChips');
+
+      if (!modal || !inputEl) {
+        const fallback = window.prompt(`${title}\n${description}`);
+        resolve(fallback && fallback.trim().length >= 2 ? fallback.trim() : null);
+        return;
+      }
+
+      if (titleEl) titleEl.textContent = title;
+      if (descEl) descEl.textContent = description;
+      if (sumEl) {
+        sumEl.innerHTML = summaryHtml;
+        sumEl.classList.toggle('hidden', !summaryHtml);
+      }
+      if (confirmBtn) confirmBtn.textContent = confirmLabel;
+      inputEl.value = '';
+      if (errEl) errEl.textContent = '';
+
+      modal.classList.remove('hidden');
+      setTimeout(() => inputEl.focus(), 30);
+
+      const cleanup = (val) => {
+        modal.classList.add('hidden');
+        confirmBtn?.removeEventListener('click', onConfirm);
+        cancelBtn?.removeEventListener('click', onCancel);
+        closeBtn?.removeEventListener('click', onCancel);
+        chipsWrap?.removeEventListener('click', onChipClick);
+        modal.removeEventListener('click', onBackdrop);
+        resolve(val);
+      };
+
+      const onConfirm = () => {
+        const reason = inputEl.value.trim();
+        if (reason.length < 2) {
+          if (errEl) errEl.textContent = 'กรุณาระบุเหตุผลอย่างน้อย 2 ตัวอักษร';
+          inputEl.focus();
+          return;
+        }
+        cleanup(reason);
+      };
+      const onCancel = () => cleanup(null);
+      const onBackdrop = (e) => { if (e.target === modal) cleanup(null); };
+      const onChipClick = (e) => {
+        const btn = e.target.closest('[data-reason]');
+        if (!btn) return;
+        inputEl.value = btn.dataset.reason || '';
+        if (errEl) errEl.textContent = '';
+        inputEl.focus();
+      };
+
+      confirmBtn?.addEventListener('click', onConfirm);
+      cancelBtn?.addEventListener('click', onCancel);
+      closeBtn?.addEventListener('click', onCancel);
+      chipsWrap?.addEventListener('click', onChipClick);
+      modal.addEventListener('click', onBackdrop);
+    });
   }
 
   function markRowDirty(rowData) {
@@ -557,7 +678,7 @@
 
     renderPatientInfo(detail.visit);
     initItemsTable(detail.items);
-    renderEditHistory(detail.edits);
+    renderEditHistory(detail.edits, detail.activityLogs);
     applyItemSearchFilter();
 
     const countEl = $('#labItemsCountLabel');
@@ -627,13 +748,18 @@
       notify('ยกเลิกการแก้ไขและคืนค่าเดิมแล้ว');
       return;
     }
-    if (!window.confirm('ต้องการย้อนกลับผลตรวจเป็นค่าเริ่มต้นจากเครื่องตรวจ (ล้างการแก้ไขและสถานะ Report) ใช่หรือไม่?')) return;
+    const reason = await promptReasonModal({
+      title: 'ระบุเหตุผลในการย้อนกลับค่าเริ่มต้น',
+      description: 'ระบบจะคืนค่าผลตรวจกลับเป็นค่าเริ่มต้นจากเครื่องตรวจ และบันทึกประวัติลง Audit Log',
+      confirmLabel: 'ยืนยันย้อนกลับค่าเริ่มต้น'
+    });
+    if (!reason) return;
 
     busy = true;
     updateActionButtons();
     try {
       const itemIds = getSelectedItemIds();
-      const payload = itemIds.length ? { itemIds } : {};
+      const payload = { ...(itemIds.length ? { itemIds } : {}), reason };
       const res = await apiFetch(`/api/lab-receive/visits/${selectedHeldId}/reset`, { method: 'POST', body: payload });
       renderDetail(res.data);
       notify(`ย้อนกลับค่าเริ่มต้นเรียบร้อยแล้ว (${res.data.resetCount || 0} รายการ)`);
@@ -652,12 +778,18 @@
       notify('กรุณาเลือกรายการ Visit ก่อนพิมพ์', true);
       return;
     }
+    if (visit.workflow_status !== 'approved' && visit.status !== 'approved') {
+      notify('ไม่สามารถพิมพ์ได้ กรุณากด Approve ผลตรวจให้เรียบร้อยก่อน', true);
+      return;
+    }
     const hospitalName = document.querySelector('#hospitalNameLabel')?.textContent?.trim() || 'WR Link Laboratory';
     const win = window.open('', '_blank', 'width=920,height=740');
     if (!win) {
       notify('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ กรุณาอนุญาต Pop-up', true);
       return;
     }
+    // บันทึก Log กิจกรรมการพิมพ์
+    apiFetch(`/api/lab-receive/visits/${visit.held_id}/log-print`, { method: 'POST', body: {} }).catch(() => {});
     const rowsHtml = items.map((i, idx) => `
       <tr>
         <td style="text-align:center;">${idx + 1}</td>
@@ -816,12 +948,14 @@
           }
         },
         {
-          title: 'เครื่อง / Lab',
+          title: 'เครื่อง / แผนก',
           field: 'device_code',
-          minWidth: 105,
+          minWidth: 112,
           formatter: (cell) => {
             const d = cell.getRow().getData();
-            return `<div>${escapeHtml(d.device_code || '—')}<div class="text-muted" style="font-size:11px;">${escapeHtml(d.lab_name || '')}</div></div>`;
+            const loc = d.facility_location || d.device_code || '—';
+            const sub = d.device_model ? `${d.device_model}${d.lab_name ? ' · ' + d.lab_name : ''}` : (d.lab_name || d.device_code || '');
+            return `<div title="${escapeHtml(d.device_code || '')}"><b>${escapeHtml(loc)}</b><div class="text-muted" style="font-size:11px;">${escapeHtml(sub)}</div></div>`;
           }
         },
         {
@@ -948,6 +1082,36 @@
 
   async function handleReport() {
     if (!selectedHeldId || !canWrite || busy) return;
+
+    // ตรวจสอบว่ามีการแก้ไขค่าผลตรวจหรือไม่ — หากมี ต้องระบุเหตุผลเพื่อบันทึก Audit Trail
+    const changedValues = [];
+    const origItems = currentDetail?.items || [];
+    for (const patch of dirtyItems.values()) {
+      const orig = origItems.find((i) => i.item_id === patch.item_id);
+      if (orig && String(patch.result_value ?? '').trim() !== String(orig.result_value ?? '').trim()) {
+        changedValues.push({
+          test_name: orig.test_name,
+          old_value: orig.result_value ?? '',
+          new_value: patch.result_value ?? ''
+        });
+      }
+    }
+
+    let editReason = '';
+    if (changedValues.length > 0) {
+      const summaryHtml = changedValues
+        .map((c) => `<div>• <b>${escapeHtml(c.test_name)}</b>: <span>${escapeHtml(c.old_value)}</span> → <b class="positive">${escapeHtml(c.new_value)}</b></div>`)
+        .join('');
+      const reason = await promptReasonModal({
+        title: 'ระบุเหตุผลในการแก้ไขค่าผลตรวจ',
+        description: `พบการแก้ไขค่าผลตรวจจำนวน ${changedValues.length} รายการ กรุณาระบุเหตุผลก่อนบันทึกและรายงานผล (Report)`,
+        summaryHtml,
+        confirmLabel: 'บันทึกเหตุผลและ Report'
+      });
+      if (!reason) return;
+      editReason = reason;
+    }
+
     busy = true;
     updateActionButtons();
     try {
@@ -955,6 +1119,7 @@
       const payload = {
         ...(itemIds.length ? { itemIds } : {}),
         items: [...dirtyItems.values()],
+        ...(editReason ? { edit_reason: editReason } : {}),
         lab_comment: $('#labCommentInput')?.value ?? '',
         review_note: $('#labReviewNoteInput')?.value ?? ''
       };
@@ -1006,14 +1171,21 @@
 
   async function handleUnapprove() {
     if (!selectedHeldId || !canWrite || busy) return;
+    const reason = await promptReasonModal({
+      title: 'ระบุเหตุผลในการยกเลิก Approve (เพื่อขอแก้ไขผล)',
+      description: 'รายการนี้ถูก Approve แล้ว หากต้องการปลดล็อกเพื่อแก้ไขผล จำเป็นต้องระบุเหตุผลเพื่อบันทึกใน Audit Log',
+      confirmLabel: 'ยืนยัน Unapprove'
+    });
+    if (!reason) return;
+
     busy = true;
     updateActionButtons();
     try {
       const itemIds = getSelectedItemIds();
-      const payload = itemIds.length ? { itemIds } : {};
+      const payload = { ...(itemIds.length ? { itemIds } : {}), reason };
       const res = await apiFetch(`/api/lab-receive/visits/${selectedHeldId}/unapprove`, { method: 'POST', body: payload });
       renderDetail(res.data);
-      notify('ยกเลิกการ Approve เรียบร้อยแล้ว');
+      notify('ยกเลิกการ Approve และบันทึก Log เหตุผลเรียบร้อยแล้ว — สามารถแก้ไขผลและกด Report ใหม่ได้');
     } catch (err) {
       notify(err.message || 'ยกเลิกการ Approve ไม่สำเร็จ', true);
     } finally {
@@ -1059,16 +1231,23 @@
     $('#labCloseHistoryBtn')?.addEventListener('click', () => {
       $('#labEditHistoryPanel')?.classList.add('hidden');
     });
+    document.querySelectorAll('[data-history-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.historyTab;
+        document.querySelectorAll('[data-history-tab]').forEach((b) => b.classList.toggle('active', b === btn));
+        $('#labEditHistoryBody')?.classList.toggle('hidden', tab !== 'edits');
+        $('#labActivityLogBody')?.classList.toggle('hidden', tab !== 'logs');
+      });
+    });
 
     const onNoteInput = () => { notesDirty = true; updateDirtyUI(); };
     $('#labCommentInput')?.addEventListener('input', onNoteInput);
     $('#labReviewNoteInput')?.addEventListener('input', onNoteInput);
 
-    // รองรับคีย์ลัด (ลูกศรขึ้น/ลง, F2:Save, F3:Report, F4:Approve, F5:Refresh, F6:Print)
+    // รองรับคีย์ลัด (ลูกศรขึ้น/ลง, F3:Report, F4:Approve, F5:Refresh, F6:Print)
     document.addEventListener('keydown', (e) => {
       if ($('#labReceiveView')?.classList.contains('hidden')) return;
 
-      if (e.key === 'F2') { e.preventDefault(); if (!$('#labSaveBtn')?.disabled) handleSave(); return; }
       if (e.key === 'F3') { e.preventDefault(); if (!$('#labReportBtn')?.disabled) handleReport(); return; }
       if (e.key === 'F4') { e.preventDefault(); if (!$('#labApproveBtn')?.disabled) handleApprove(); return; }
       if (e.key === 'F5') { e.preventDefault(); loadVisits(); return; }
