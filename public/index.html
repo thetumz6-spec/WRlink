@@ -382,24 +382,24 @@
 
           <article class="stat-card stat-card--purple">
             <div class="stat-head">
-              <span>รายงานแล้ว รอ Approve</span>
+              <span>รายงานผล (รอยืนยัน)</span>
               <span class="stat-icon purple" aria-hidden="true">
                 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10l4 4 8-8"/></svg>
               </span>
             </div>
             <strong id="labStatReported">—</strong>
-            <small>กด Report แล้ว รอผู้ตรวจสอบ Approve</small>
+            <small>รายงานผลแล้ว รอยืนยันผล</small>
           </article>
 
           <article class="stat-card stat-card--green">
             <div class="stat-head">
-              <span>อนุมัติแล้ว (Approved)</span>
+              <span>ยืนยันผลแล้ว</span>
               <span class="stat-icon green" aria-hidden="true">
                 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>
               </span>
             </div>
             <strong class="positive" id="labStatApproved">—</strong>
-            <small>อนุมัติผลครบทุกรายการ</small>
+            <small>ยืนยันผลครบทุกรายการ</small>
           </article>
         </div>
 
@@ -434,16 +434,16 @@
                 <select id="labStatusFilter" class="lab-input-sm" aria-label="กรองสถานะ">
                   <option value="All">ทุกสถานะ</option>
                   <option value="pending">รอรายงาน</option>
-                  <option value="reported">รายงานแล้ว (รอ Approve)</option>
-                  <option value="approved">อนุมัติแล้ว</option>
+                  <option value="reported">รายงานผล</option>
+                  <option value="approved">ยืนยันผล</option>
                   <option value="rejected">ยกเลิก/ปฏิเสธ</option>
                 </select>
                 <button type="button" id="labApplyFilterBtn" class="primary-button lab-btn-sm">ค้นหา</button>
               </div>
               <div class="lab-legend-row">
                 <span><i class="lab-dot pending" aria-hidden="true"></i>รอรายงาน</span>
-                <span><i class="lab-dot reported" aria-hidden="true"></i>รายงานแล้ว (Report)</span>
-                <span><i class="lab-dot approved" aria-hidden="true"></i>อนุมัติแล้ว (Approve)</span>
+                <span><i class="lab-dot reported" aria-hidden="true"></i>รายงานผล</span>
+                <span><i class="lab-dot approved" aria-hidden="true"></i>ยืนยันผล</span>
               </div>
             </div>
 

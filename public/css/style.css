@@ -4067,22 +4067,22 @@ body.font-scale-150 .nav-item { font-size: 17.5px; }
 
 .lab-status-pill.pending,
 .lab-status-pill.none {
-  background: var(--warn-bg);
-  color: var(--warn-ink);
-  border: 1px solid var(--warn-border);
+  background: #ffffff;
+  color: var(--ink-secondary);
+  border: 1px solid #94a3b8;
 }
 
 .lab-status-pill.reported,
 .lab-status-pill.released {
-  background: var(--primary-soft);
-  color: var(--primary);
-  border: 1px solid var(--primary-border);
+  background: #fff7ed;
+  color: #c2410c;
+  border: 1px solid #fdba74;
 }
 
 .lab-status-pill.approved {
-  background: var(--pass-bg);
-  color: var(--pass-ink);
-  border: 1px solid var(--pass-border);
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #93c5fd;
 }
 
 .lab-status-pill.rejected {

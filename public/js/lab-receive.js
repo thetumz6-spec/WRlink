@@ -154,7 +154,7 @@
     const repPct = total > 0 ? (reportedOnly / total) * 100 : 0;
     const penPct = Math.max(0, 100 - apvPct - repPct);
 
-    const tip = `Blood Gas (${total} items) · Approve: ${approved} (${Math.round(apvPct)}%) · Report: ${reportedOnly} (${Math.round(repPct)}%) · ยังไม่เสร็จ: ${pending} (${Math.round(penPct)}%)`;
+    const tip = `Blood Gas (${total} items) · ยืนยันผล: ${approved} (${Math.round(apvPct)}%) · รายงานผล: ${reportedOnly} (${Math.round(repPct)}%) · รอรายงาน: ${pending} (${Math.round(penPct)}%)`;
     return `<div class="lab-bg-bar" title="${escapeHtml(tip)}" aria-label="${escapeHtml(tip)}">
       <div class="lab-bg-seg lab-bg-approved" style="width:${apvPct.toFixed(1)}%"></div>
       <div class="lab-bg-seg lab-bg-reported" style="width:${repPct.toFixed(1)}%"></div>
@@ -166,8 +166,8 @@
   function workflowSquareHtml(status) {
     const map = {
       pending: ['pending', 'รอรายงาน'],
-      reported: ['reported', 'รายงานแล้ว (Report)'],
-      approved: ['approved', 'อนุมัติแล้ว (Approve)'],
+      reported: ['reported', 'รายงานผล'],
+      approved: ['approved', 'ยืนยันผล'],
       rejected: ['rejected', 'ปฏิเสธ']
     };
     const [cls, label] = map[status] || ['pending', status || 'รอรายงาน'];
@@ -177,8 +177,8 @@
   function workflowBadgeHtml(status) {
     const map = {
       pending: ['pending', 'รอรายงาน'],
-      reported: ['reported', 'รายงานแล้ว'],
-      approved: ['approved', 'อนุมัติแล้ว'],
+      reported: ['reported', 'รายงานผล'],
+      approved: ['approved', 'ยืนยันผล'],
       rejected: ['rejected', 'ปฏิเสธ']
     };
     const [cls, label] = map[status] || ['pending', status || 'รอรายงาน'];
@@ -188,8 +188,8 @@
   function itemStatusSquareHtml(status) {
     const map = {
       none: ['pending', 'รอรายงาน'],
-      released: ['reported', 'รายงานแล้ว (Report)'],
-      approved: ['approved', 'อนุมัติแล้ว (Approve)']
+      released: ['reported', 'รายงานผล'],
+      approved: ['approved', 'ยืนยันผล']
     };
     const [cls, label] = map[status] || ['pending', status || 'รอรายงาน'];
     return `<span class="lab-status-square ${cls}" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}"></span>`;
@@ -198,8 +198,8 @@
   function itemStatusBadgeHtml(status) {
     const map = {
       none: ['none', 'รอรายงาน'],
-      released: ['released', 'รายงานแล้ว'],
-      approved: ['approved', 'อนุมัติแล้ว']
+      released: ['released', 'รายงานผล'],
+      approved: ['approved', 'ยืนยันผล']
     };
     const [cls, label] = map[status] || ['none', status || 'รอรายงาน'];
     return `<span class="lab-status-pill ${cls}">${label}</span>`;
