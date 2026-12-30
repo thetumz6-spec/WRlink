@@ -143,6 +143,26 @@
     return `${dateStr} (${age >= 0 ? age : 0} ปี)`;
   }
 
+  function bloodGasBarHtml(d) {
+    const total = Number(d.total_items || 0);
+    const approved = Number(d.approved_items || 0);
+    const reportedTotal = Number(d.reported_items || 0);
+    const reportedOnly = Math.max(0, reportedTotal - approved);
+    const pending = Math.max(0, total - reportedTotal);
+
+    const apvPct = total > 0 ? (approved / total) * 100 : 0;
+    const repPct = total > 0 ? (reportedOnly / total) * 100 : 0;
+    const penPct = Math.max(0, 100 - apvPct - repPct);
+
+    const tip = `Blood Gas (${total} items) · Approve: ${approved} (${Math.round(apvPct)}%) · Report: ${reportedOnly} (${Math.round(repPct)}%) · ยังไม่เสร็จ: ${pending} (${Math.round(penPct)}%)`;
+    return `<div class="lab-bg-bar" title="${escapeHtml(tip)}" aria-label="${escapeHtml(tip)}">
+      <div class="lab-bg-seg lab-bg-approved" style="width:${apvPct.toFixed(1)}%"></div>
+      <div class="lab-bg-seg lab-bg-reported" style="width:${repPct.toFixed(1)}%"></div>
+      <div class="lab-bg-seg lab-bg-pending" style="width:${penPct.toFixed(1)}%"></div>
+      <div class="lab-bg-ticks" aria-hidden="true"><span></span><span></span><span></span></div>
+    </div>`;
+  }
+
   function workflowSquareHtml(status) {
     const map = {
       pending: ['pending', 'รอรายงาน'],
@@ -959,21 +979,20 @@
           }
         },
         {
-          title: 'ผล',
-          field: 'approved_items',
-          width: 60,
-          hozAlign: 'center',
-          formatter: (cell) => {
-            const d = cell.getRow().getData();
-            return `<span title="อนุมัติแล้ว ${d.approved_items} / รายงานแล้ว ${d.reported_items} / ทั้งหมด ${d.total_items}">${d.approved_items}/${d.total_items}</span>`;
-          }
-        },
-        {
           title: 'เวลารับ',
           field: 'received_at',
-          width: 112,
+          width: 108,
           hozAlign: 'center',
           formatter: (cell) => `<span style="font-size:11.5px;">${escapeHtml(formatDateTime(cell.getValue()))}</span>`
+        },
+        {
+          title: 'Blood Gas',
+          field: 'approved_items',
+          width: 78,
+          hozAlign: 'center',
+          headerHozAlign: 'center',
+          headerSort: false,
+          formatter: (cell) => bloodGasBarHtml(cell.getRow().getData())
         }
       ]
     });
