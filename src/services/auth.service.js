@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { getPool } from '../db/pool.js';
 import { getConfig } from '../config/env.js';
+import { getHospitalInfo } from './hospital.service.js';
 
 const config = getConfig();
 const SAFE_DB_RE = /^[a-zA-Z0-9_]+$/;
@@ -134,11 +135,38 @@ export async function destroySession(token) {
   await getPool().query('DELETE FROM sessions WHERE token = ?', [token]);
 }
 
+let defaultAdminEnsured = false;
+
+/** สร้างบัญชี admin หลัก (user_code = 'admin', รหัสผ่านเริ่มต้น = hcode จาก hi.setup) หากยังไม่มีใน labdb.users */
+export async function ensureDefaultAdminUser() {
+  if (defaultAdminEnsured) return;
+  const db = getLabDbName();
+  const pool = getPool();
+  const existing = await pool.query(`SELECT user_code FROM ${db}.users WHERE user_code = 'admin' LIMIT 1`);
+  if (existing.length) {
+    defaultAdminEnsured = true;
+    return;
+  }
+  const hosp = await getHospitalInfo().catch(() => null);
+  const defaultPassword = String(hosp?.hospitalCode || process.env.DEFAULT_ADMIN_PASSWORD || 'admin').trim();
+  const hash = hashLabPassword(defaultPassword);
+  await pool.query(
+    `INSERT IGNORE INTO ${db}.users (user_code, full_name, position_name, user_group, password_hash, is_active)
+     VALUES ('admin', 'System Administrator', 'ผู้ดูแลระบบหลัก', 'Admin', ?, 1)`,
+    [hash]
+  );
+  defaultAdminEnsured = true;
+}
+
 /** ตรวจสอบชื่อผู้ใช้และรหัสผ่านจากตาราง labdb.users (user_code + password_hash) */
 export async function verifyLogin(username, password) {
   if (typeof username !== 'string' || typeof password !== 'string') return null;
   const normalizedUser = username.trim();
   if (!normalizedUser || !password) return null;
+
+  if (normalizedUser.toLowerCase() === 'admin') {
+    await ensureDefaultAdminUser().catch(() => {});
+  }
 
   const db = getLabDbName();
   const pool = getPool();

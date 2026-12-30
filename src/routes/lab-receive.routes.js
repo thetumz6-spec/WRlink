@@ -3,6 +3,7 @@
 import { getPool } from '../db/pool.js';
 import { canWrite } from '../services/auth.service.js';
 import { getConfig } from '../config/env.js';
+import { syncHeldResultToHis, fetchHisPreviousResults, fetchHisPatientCid } from '../services/his-lab.service.js';
 
 const ok = (data, meta) => ({ status: 'success', data, ...(meta ? { meta } : {}) });
 const bad = (reply, code, message) => reply.code(code).send({ status: 'error', message });
@@ -116,23 +117,120 @@ async function fetchVisitDetail(conn, db, heldId) {
     [heldId]
   );
 
+  const visit = formatVisitRow(visitRows[0]);
+
+  // อ่านตั้งค่า MinIO (รูปผู้ป่วย) จากตาราง settings (fallback ไป env / ค่าเริ่มต้น)
+  let minioEnabled = true;
+  let minioBase = String(process.env.PT_IMAGE_BASE_URL || 'http://192.168.8.5:9000/ptimage').replace(/\/+$/, '');
+  let minioExt = 'jpg';
+  try {
+    const kvRows = await conn.query(
+      "SELECT skey, svalue FROM settings WHERE skey IN ('minio_enabled', 'minio_endpoint', 'minio_bucket', 'minio_ext')"
+    );
+    const kv = Object.fromEntries(kvRows.map((r) => [r.skey, r.svalue]));
+    if (kv.minio_enabled === '0') minioEnabled = false;
+    const ep = String(kv.minio_endpoint || '').trim().replace(/\/+$/, '');
+    const bk = String(kv.minio_bucket || '').trim().replace(/^\/+|\/+$/g, '');
+    if (ep && bk) minioBase = `${ep}/${bk}`;
+    if (kv.minio_ext && String(kv.minio_ext).trim()) minioExt = String(kv.minio_ext).trim().replace(/^\.+/, '');
+  } catch {}
+
+  // ดึงเลขบัตรประชาชน (pop_id) จาก HIS เพื่อสร้าง URL รูปผู้ป่วยจาก MinIO
+  if (minioEnabled && visit.hn) {
+    try {
+      const cid = await fetchHisPatientCid({ hn: visit.hn, labConn: conn });
+      visit.cid = cid || null;
+      visit.photo_url = cid ? `${minioBase}/${encodeURIComponent(cid)}.${encodeURIComponent(minioExt)}` : null;
+    } catch {
+      visit.cid = null;
+      visit.photo_url = null;
+    }
+  } else {
+    visit.cid = null;
+    visit.photo_url = null;
+  }
+
+  // ดึงผลย้อนหลัง 3 ค่า (Pre1, Pre2, Pre3) ของ HN เดียวกันจาก held_results และ fallback ไป HIS
+  const prevMap = new Map(); // lowerTestName -> Array<{ value, at, ln }>
+  if (visit.hn) {
+    const prevRows = await conn.query(
+      `SELECT h.held_id, h.lab_number, h.received_at, i.test_name, i.result_value
+       FROM ${db}.held_results h
+       JOIN ${db}.held_result_items i ON i.held_id = h.held_id
+       WHERE h.hn = ?
+         AND h.held_id <> ?
+         AND (h.received_at < ? OR (h.received_at = ? AND h.held_id < ?))
+         AND i.result_value IS NOT NULL AND TRIM(i.result_value) <> ''
+       ORDER BY h.received_at DESC, h.held_id DESC
+       LIMIT 240`,
+      [visit.hn, heldId, visit.received_at, visit.received_at, heldId]
+    );
+    for (const r of prevRows) {
+      const key = String(r.test_name || '').trim().toLowerCase();
+      if (!key) continue;
+      if (!prevMap.has(key)) prevMap.set(key, []);
+      const list = prevMap.get(key);
+      if (list.length >= 3) continue;
+      const rowLn = String(r.lab_number || '').trim();
+      if (rowLn && list.some((x) => x.ln === rowLn)) continue;
+      list.push({ value: String(r.result_value).trim(), at: r.received_at || null, ln: rowLn });
+    }
+
+    // ถ้ายังมี test ที่ได้ผลย้อนหลังไม่ครบ 3 ค่า ให้ดึงเสริมจาก HIS (hi.lbbk + hi.labresult)
+    const needsHis = items.some((i) => (prevMap.get(String(i.test_name || '').trim().toLowerCase())?.length || 0) < 3);
+    if (needsHis && visit.labcode) {
+      try {
+        const hisPrev = await fetchHisPreviousResults({
+          hn: visit.hn,
+          excludeLn: visit.lab_number,
+          labcode: visit.labcode,
+          labConn: conn
+        });
+        for (const [key, hisList] of hisPrev.entries()) {
+          if (!prevMap.has(key)) prevMap.set(key, []);
+          const list = prevMap.get(key);
+          for (const entry of hisList) {
+            if (list.length >= 3) break;
+            if (entry.ln && list.some((x) => x.ln === entry.ln)) continue;
+            list.push(entry);
+          }
+        }
+      } catch {
+        // ไม่ให้ error การดึงผลย้อนหลังจาก HIS มาขัดขวางการเปิดหน้าผลตรวจ
+      }
+    }
+  }
+
   return {
-    visit: formatVisitRow(visitRows[0]),
-    items: items.map((i) => ({
-      item_id: Number(i.item_id),
-      held_id: Number(i.held_id),
-      test_name: i.test_name || '',
-      result_value: i.result_value ?? '',
-      unit: i.unit || '',
-      ref_range: i.ref_range || '',
-      flag: i.flag || '',
-      previous_result: i.previous_result ?? '',
-      comment: i.comment ?? '',
-      edit: i.edit || 'N',
-      edited_by: i.edited_by || null,
-      edited_at: i.edited_at || null,
-      action_status: i.action_status || 'none'
-    })),
+    visit,
+    items: items.map((i) => {
+      const key = String(i.test_name || '').trim().toLowerCase();
+      const hist = prevMap.get(key) || [];
+      const pre1 = hist[0]?.value ?? (i.previous_result ? String(i.previous_result).trim() : '');
+      const pre2 = hist[1]?.value ?? '';
+      const pre3 = hist[2]?.value ?? '';
+      return {
+        item_id: Number(i.item_id),
+        held_id: Number(i.held_id),
+        test_name: i.test_name || '',
+        result_value: i.result_value ?? '',
+        unit: i.unit || '',
+        ref_range: i.ref_range || '',
+        flag: i.flag || '',
+        previous_result: i.previous_result ?? '',
+        pre1,
+        pre1_at: hist[0]?.at || null,
+        pre2,
+        pre2_at: hist[1]?.at || null,
+        pre3,
+        pre3_at: hist[2]?.at || null,
+        comment: i.comment ?? '',
+        edit: i.edit || 'N',
+        edited_by: i.edited_by || null,
+        edited_at: i.edited_at || null,
+        action_status: i.action_status || 'none'
+      };
+    }),
     edits: edits.map((e) => ({
       edit_id: Number(e.edit_id),
       item_id: Number(e.item_id),
@@ -384,6 +482,8 @@ export async function labReceiveRoutes(app) {
       await conn.query(`UPDATE ${db}.held_results SET ${sets.join(', ')} WHERE held_id = ?`, vals);
 
       await conn.commit();
+      // Report บันทึกเฉพาะชื่อผู้ตรวจวิเคราะห์ (released_by) และวันที่/เวลา (released_at) ใน labdb
+      // การส่งเข้า HIS (lbbk + labresult) จะทำเมื่อกด Approve
       const detail = await fetchVisitDetail(conn, db, heldId);
       return ok({ ...detail, reportedCount: Number(reportRes?.affectedRows || 0) });
     } catch (err) {
@@ -475,8 +575,28 @@ export async function labReceiveRoutes(app) {
       await conn.query(`UPDATE ${db}.held_results SET ${sets.join(', ')} WHERE held_id = ?`, vals);
 
       await conn.commit();
-      const detail = await fetchVisitDetail(conn, db, heldId);
-      return ok({ ...detail, approvedCount: Number(approveRes?.affectedRows || 0) });
+      let detail = await fetchVisitDetail(conn, db, heldId);
+
+      // ซิงค์ผลอนุมัติเข้า HIS (hi.lbbk.approve/approvedate/approvetime/finish + hi.labresult)
+      let hisSync = { synced: false, reason: 'ไม่พบข้อมูล' };
+      try {
+        hisSync = await syncHeldResultToHis({
+          visit: detail.visit,
+          items: detail.items,
+          mode: 'approve',
+          allApproved,
+          labConn: conn
+        });
+        if (hisSync.synced) {
+          await conn.query(`UPDATE ${db}.held_results SET his_sent_at = NOW() WHERE held_id = ?`, [heldId]);
+          detail = await fetchVisitDetail(conn, db, heldId);
+        }
+      } catch (hisErr) {
+        request.log.error(hisErr, 'HIS sync failed on approve');
+        hisSync = { synced: false, reason: hisErr?.message || 'เชื่อมต่อ HIS ไม่สำเร็จ' };
+      }
+
+      return ok({ ...detail, approvedCount: Number(approveRes?.affectedRows || 0), hisSync });
     } catch (err) {
       await conn.rollback();
       throw err;
@@ -541,8 +661,116 @@ export async function labReceiveRoutes(app) {
       }
 
       await conn.commit();
+      let detail = await fetchVisitDetail(conn, db, heldId);
+
+      // ยกเลิกสถานะ approve ใน HIS (hi.lbbk) ด้วย
+      let hisSync = { synced: false };
+      try {
+        if (remainingApproved === 0) {
+          hisSync = await syncHeldResultToHis({
+            visit: detail.visit,
+            items: detail.items,
+            mode: 'unapprove',
+            allApproved: false,
+            labConn: conn
+          });
+        }
+      } catch (hisErr) {
+        request.log.error(hisErr, 'HIS sync failed on unapprove');
+        hisSync = { synced: false, reason: hisErr?.message || 'เชื่อมต่อ HIS ไม่สำเร็จ' };
+      }
+
+      return ok({ ...detail, unapprovedCount: Number(unapproveRes?.affectedRows || 0), hisSync });
+    } catch (err) {
+      await conn.rollback();
+      throw err;
+    } finally {
+      conn.release();
+    }
+  });
+
+  // 7) ย้อนกลับค่าเริ่มต้น (Reset to original machine values)
+  app.post('/api/lab-receive/visits/:heldId/reset', async (request, reply) => {
+    if (!canWrite(request.user)) return bad(reply, 403, 'สิทธิ์ Viewer ไม่สามารถรีเซ็ตผลตรวจได้');
+    const heldId = positiveInt(request.params?.heldId);
+    if (!heldId) return bad(reply, 400, 'รหัส held_id ไม่ถูกต้อง');
+
+    const { itemIds } = request.body || {};
+    const db = getLabDbName();
+    const conn = await getPool().getConnection();
+
+    try {
+      await conn.beginTransaction();
+      const exists = await conn.query(`SELECT held_id FROM ${db}.held_results WHERE held_id = ? FOR UPDATE`, [heldId]);
+      if (!exists.length) {
+        await conn.rollback();
+        return bad(reply, 404, 'ไม่พบรายการผล Lab นี้');
+      }
+
+      const cleanIds = Array.isArray(itemIds) ? itemIds.map(positiveInt).filter(Boolean) : [];
+      const targetItems = cleanIds.length
+        ? await conn.query(
+            `SELECT item_id, action_status FROM ${db}.held_result_items
+             WHERE held_id = ? AND item_id IN (${cleanIds.map(() => '?').join(',')})`,
+            [heldId, ...cleanIds]
+          )
+        : await conn.query(
+            `SELECT item_id, action_status FROM ${db}.held_result_items WHERE held_id = ?`,
+            [heldId]
+          );
+
+      // หากมีรายการที่อนุมัติแล้ว ให้แจ้งให้กด Unapprove ก่อนเพื่อความปลอดภัย
+      const approvedList = targetItems.filter((it) => it.action_status === 'approved');
+      if (approvedList.length) {
+        await conn.rollback();
+        return bad(reply, 400, 'มีรายการที่ Approve แล้ว กรุณากด Unapprove ก่อนย้อนกลับค่าเริ่มต้น');
+      }
+
+      let resetCount = 0;
+      for (const item of targetItems) {
+        const firstEdit = await conn.query(
+          `SELECT old_value FROM ${db}.held_result_edits WHERE item_id = ? ORDER BY edit_id ASC LIMIT 1`,
+          [item.item_id]
+        );
+        if (firstEdit.length) {
+          await conn.query(
+            `UPDATE ${db}.held_result_items
+             SET result_value = ?, comment = NULL, edit = 'N', edited_by = NULL, edited_at = NULL, action_status = 'none'
+             WHERE item_id = ? AND held_id = ?`,
+            [firstEdit[0].old_value, item.item_id, heldId]
+          );
+          await conn.query(`DELETE FROM ${db}.held_result_edits WHERE item_id = ?`, [item.item_id]);
+        } else {
+          await conn.query(
+            `UPDATE ${db}.held_result_items
+             SET comment = NULL, edit = 'N', edited_by = NULL, edited_at = NULL, action_status = 'none'
+             WHERE item_id = ? AND held_id = ?`,
+            [item.item_id, heldId]
+          );
+        }
+        resetCount += 1;
+      }
+
+      // ถ้าไม่มีรายการใดที่ released/approved เหลืออยู่ ให้ล้าง released_by / released_at ด้วย
+      const remainRows = await conn.query(
+        `SELECT SUM(CASE WHEN action_status IN ('released', 'approved') THEN 1 ELSE 0 END) AS active_cnt
+         FROM ${db}.held_result_items
+         WHERE held_id = ?`,
+        [heldId]
+      );
+      if (Number(remainRows[0]?.active_cnt || 0) === 0) {
+        await conn.query(
+          `UPDATE ${db}.held_results
+           SET status = 'pending', released_by = NULL, released_at = NULL,
+               approved_by = NULL, approved_at = NULL, lab_comment = NULL, review_note = NULL
+           WHERE held_id = ?`,
+          [heldId]
+        );
+      }
+
+      await conn.commit();
       const detail = await fetchVisitDetail(conn, db, heldId);
-      return ok({ ...detail, unapprovedCount: Number(unapproveRes?.affectedRows || 0) });
+      return ok({ ...detail, resetCount });
     } catch (err) {
       await conn.rollback();
       throw err;

@@ -854,10 +854,18 @@ window.SettingsUI = (() => {
       renderLoadingCard(container, 'แหล่งข้อมูล (Source DB)');
     }
     try {
-      const sources = await api('/api/settings/sources');
+      const [sources, kv] = await Promise.all([
+        api('/api/settings/sources'),
+        api('/api/settings/kv').catch(() => ({ data: {} }))
+      ]);
       if (seq !== renderSeq.sources) return;
       sourcesCache = sources.data || [];
+      kvCache = kv.data || {};
       const isLiveLabdb = sourcesCache.some((source) => source.source_mode === 'labdb');
+      const minioEndpoint = kvCache.minio_endpoint || 'http://192.168.8.5:9000';
+      const minioBucket = kvCache.minio_bucket || 'ptimage';
+      const minioExt = kvCache.minio_ext || 'jpg';
+      const minioEnabled = kvCache.minio_enabled !== '0' ? '1' : '0';
 
       const rows = sourcesCache.length
         ? sourcesCache.map((source) => `<tr>
@@ -888,10 +896,127 @@ window.SettingsUI = (() => {
         <div class="mini-table-wrap"><table class="mini-table"><thead><tr><th>ชื่อ</th><th>Host</th><th>DB</th><th>ตาราง</th><th>User</th><th>Sync ล่าสุด</th><th>สถานะ</th><th>จัดการ</th></tr></thead><tbody>
         ${rows}
         </tbody></table></div></section>
+        <section class="table-card" style="margin-top:16px;">
+          <div class="section-heading">
+            <div>
+              <h3>ตั้งค่า MinIO (รูปผู้ป่วย)</h3>
+              <span>กำหนด URL และ Bucket ของ MinIO สำหรับแสดงรูปผู้ป่วยในหน้าจัดการรับผล Lab (รูปแบบ <code>{Endpoint}/{Bucket}/{CID}.{ext}</code>)</span>
+            </div>
+          </div>
+          <div class="form-grid" style="margin-bottom:12px;">
+            <label class="form-field"><span>MinIO Endpoint URL *</span><input type="text" id="minioEndpointInput" value="${escapeHtml(minioEndpoint)}" placeholder="http://192.168.8.5:9000" /></label>
+            <label class="form-field"><span>Bucket Name *</span><input type="text" id="minioBucketInput" value="${escapeHtml(minioBucket)}" placeholder="ptimage" /></label>
+            <label class="form-field"><span>นามสกุลไฟล์รูป</span>
+              <select id="minioExtInput">
+                <option value="jpg" ${minioExt === 'jpg' ? 'selected' : ''}>jpg</option>
+                <option value="jpeg" ${minioExt === 'jpeg' ? 'selected' : ''}>jpeg</option>
+                <option value="png" ${minioExt === 'png' ? 'selected' : ''}>png</option>
+                <option value="webp" ${minioExt === 'webp' ? 'selected' : ''}>webp</option>
+              </select>
+            </label>
+            <label class="form-field"><span>สถานะการใช้งาน</span>
+              <select id="minioEnabledInput">
+                <option value="1" ${minioEnabled === '1' ? 'selected' : ''}>เปิดใช้งานแสดงรูปผู้ป่วย</option>
+                <option value="0" ${minioEnabled === '0' ? 'selected' : ''}>ปิดใช้งาน</option>
+              </select>
+            </label>
+            <label class="form-field"><span>เลขบัตรประชาชน (CID) สำหรับทดสอบ</span><input type="text" id="minioSampleCidInput" placeholder="เช่น 1341500098120" /></label>
+            <div class="form-field"><span>ตัวอย่าง URL</span><div id="minioPreviewUrl" class="text-muted" style="padding:8px 0;font-size:12.5px;word-break:break-all;"></div></div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="secondary-button" type="button" id="testMinioBtn">ทดสอบเชื่อมต่อ MinIO</button>
+            <button class="primary-button" type="button" id="saveMinioBtn">บันทึกตั้งค่า MinIO</button>
+          </div>
+        </section>
         <section class="table-card hidden" id="logsCard"><div class="section-heading"><div><h3>Ingest logs</h3><span>ผลการซิงค์ 20 ครั้งล่าสุด</span></div></div>
           <div class="mini-table-wrap"><table class="mini-table"><thead><tr><th>เวลาเริ่ม</th><th>เวลาจบ</th><th>สถานะ</th><th>ดึง</th><th>เพิ่ม</th><th>ข้าม</th><th>ข้อความ</th></tr></thead><tbody id="logsBody"></tbody></table></div></section>`;
 
       container.querySelector('#addSourceBtn')?.addEventListener('click', () => openSourceForm());
+
+      const updateMinioPreview = () => {
+        const ep = (container.querySelector('#minioEndpointInput')?.value || '').trim().replace(/\/+$/, '');
+        const bk = (container.querySelector('#minioBucketInput')?.value || '').trim().replace(/^\/+|\/+$/g, '');
+        const ext = (container.querySelector('#minioExtInput')?.value || 'jpg').trim();
+        const cid = (container.querySelector('#minioSampleCidInput')?.value || '').trim() || '1341500098120';
+        const preview = container.querySelector('#minioPreviewUrl');
+        if (preview) preview.textContent = ep && bk ? `${ep}/${bk}/${cid}.${ext}` : '—';
+      };
+      ['#minioEndpointInput', '#minioBucketInput', '#minioExtInput', '#minioSampleCidInput'].forEach((sel) => {
+        container.querySelector(sel)?.addEventListener('input', updateMinioPreview);
+        container.querySelector(sel)?.addEventListener('change', updateMinioPreview);
+      });
+      updateMinioPreview();
+
+      container.querySelector('#testMinioBtn')?.addEventListener('click', async (event) => {
+        const btn = event.currentTarget;
+        const originalText = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'กำลังทดสอบ...';
+        try {
+          const result = await api('/api/settings/minio/test', {
+            method: 'POST',
+            body: {
+              endpoint: container.querySelector('#minioEndpointInput')?.value || '',
+              bucket: container.querySelector('#minioBucketInput')?.value || '',
+              ext: container.querySelector('#minioExtInput')?.value || 'jpg',
+              sample_cid: container.querySelector('#minioSampleCidInput')?.value || ''
+            }
+          });
+          if (result.data?.reachable) {
+            toast(`เชื่อมต่อ MinIO สำเร็จ (HTTP ${result.data.status}) — ${result.data.url}`);
+          } else {
+            const detail = result.data?.error || `HTTP ${result.data?.status}`;
+            toast(`เชื่อมต่อ MinIO ไม่สำเร็จ (${detail})`, true);
+          }
+        } catch (error) {
+          toast(error.message || 'ทดสอบเชื่อมต่อ MinIO ไม่สำเร็จ', true);
+        } finally {
+          if (document.contains(btn)) {
+            btn.disabled = false;
+            btn.textContent = originalText;
+          }
+        }
+      });
+
+      container.querySelector('#saveMinioBtn')?.addEventListener('click', async (event) => {
+        const btn = event.currentTarget;
+        const endpoint = (container.querySelector('#minioEndpointInput')?.value || '').trim().replace(/\/+$/, '');
+        const bucket = (container.querySelector('#minioBucketInput')?.value || '').trim().replace(/^\/+|\/+$/g, '');
+        const ext = (container.querySelector('#minioExtInput')?.value || 'jpg').trim();
+        const enabled = container.querySelector('#minioEnabledInput')?.value === '0' ? '0' : '1';
+        if (!endpoint || !/^https?:\/\//i.test(endpoint)) {
+          toast('MinIO Endpoint ต้องขึ้นต้นด้วย http:// หรือ https://', true);
+          return;
+        }
+        if (!bucket) {
+          toast('กรุณาระบุชื่อ Bucket', true);
+          return;
+        }
+        const originalText = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'กำลังบันทึก...';
+        try {
+          await api('/api/settings/kv', {
+            method: 'PUT',
+            body: {
+              items: {
+                minio_endpoint: endpoint,
+                minio_bucket: bucket,
+                minio_ext: ext,
+                minio_enabled: enabled
+              }
+            }
+          });
+          toast('บันทึกตั้งค่า MinIO เรียบร้อยแล้ว');
+        } catch (error) {
+          toast(error.message || 'บันทึกตั้งค่า MinIO ไม่สำเร็จ', true);
+        } finally {
+          if (document.contains(btn)) {
+            btn.disabled = false;
+            btn.textContent = originalText;
+          }
+        }
+      });
 
       container.querySelectorAll('[data-test]').forEach((button) => {
         button.addEventListener('click', async () => {

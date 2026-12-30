@@ -34,7 +34,7 @@ function validateMapping(mapping) {
 }
 
 function requireWrite(request, reply) {
-  if (!canWrite(request.user)) { bad(reply, 403, 'สิทธิ์ไม่เพียงพอ (viewer ดูได้อย่างเดียว)'); return false; }
+  if (!isAdmin(request.user)) { bad(reply, 403, 'เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นในการตั้งค่าระบบ'); return false; }
   return true;
 }
 function requireAdmin(request, reply) {
@@ -543,6 +543,45 @@ export async function settingsRoutes(fastify) {
     if (!id) return bad(reply, 400, 'รหัสแหล่งข้อมูลไม่ถูกต้อง');
     const rows = await pool().query('SELECT * FROM ingest_logs WHERE source_id = ? ORDER BY id DESC LIMIT 20', [id]);
     return ok(rows);
+  });
+
+  // ---------- ทดสอบเชื่อมต่อ MinIO (รูปผู้ป่วย) ----------
+  fastify.post('/api/settings/minio/test', async (request, reply) => {
+    if (!requireAdmin(request, reply)) return;
+    const b = request.body || {};
+    const endpoint = String(b.endpoint || '').trim().replace(/\/+$/, '');
+    const bucket = String(b.bucket || '').trim().replace(/^\/+|\/+$/g, '');
+    const ext = String(b.ext || 'jpg').trim().replace(/^\.+/, '') || 'jpg';
+    const sampleCid = String(b.sample_cid || '').trim();
+    if (!endpoint || !/^https?:\/\//i.test(endpoint)) {
+      return bad(reply, 400, 'MinIO Endpoint ต้องขึ้นต้นด้วย http:// หรือ https://');
+    }
+    if (!bucket) return bad(reply, 400, 'กรุณาระบุชื่อ Bucket');
+
+    const testUrl = sampleCid
+      ? `${endpoint}/${encodeURIComponent(bucket)}/${encodeURIComponent(sampleCid)}.${encodeURIComponent(ext)}`
+      : `${endpoint}/${encodeURIComponent(bucket)}`;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    try {
+      const res = await fetch(testUrl, { method: 'HEAD', signal: controller.signal });
+      return ok({
+        reachable: res.ok,
+        status: res.status,
+        contentType: res.headers.get('content-type') || '',
+        url: testUrl
+      });
+    } catch (error) {
+      return ok({
+        reachable: false,
+        status: 0,
+        url: testUrl,
+        error: error?.name === 'AbortError' ? 'หมดเวลาเชื่อมต่อ (timeout 5s)' : (error?.message || 'เชื่อมต่อ MinIO ไม่สำเร็จ')
+      });
+    } finally {
+      clearTimeout(timer);
+    }
   });
 
   // ---------- ค่าตั้งค่าทั่วไป ----------

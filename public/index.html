@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="https://unpkg.com/tabulator-tables@6.3.1/dist/css/tabulator_modern.min.css" />
   <link rel="stylesheet" href="/css/style.css" />
 </head>
-<body class="app-body">
+<body class="app-body sidebar-collapsed theme-legacy">
   <a href="#contentArea" class="skip-link">ข้ามไปยังเนื้อหาหลัก</a>
 
   <aside class="sidebar" aria-label="แถบนำทางหลัก">
@@ -25,47 +25,47 @@
 
     <div class="sidebar-label">MAIN MENU</div>
     <nav class="main-nav" aria-label="เมนูหลัก">
-      <button type="button" class="nav-item active" data-view="results">
-        <span class="nav-icon" aria-hidden="true">
-          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.5"/></svg>
-        </span>
-        <span>QC Results</span>
-      </button>
-      <button type="button" class="nav-item" data-view="summary">
-        <span class="nav-icon" aria-hidden="true">
-          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3v7h7"/><circle cx="10" cy="10" r="7"/></svg>
-        </span>
-        <span>QC Summary</span>
-      </button>
-      <button type="button" class="nav-item" data-view="labReceive">
+      <button type="button" class="nav-item active" data-view="labReceive" title="จัดการรับผล Lab">
         <span class="nav-icon" aria-hidden="true">
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h6M8 3v4.2L4.6 13.8A2 2 0 0 0 6.4 16.7h7.2a2 2 0 0 0 1.8-2.9L12 7.2V3"/><path d="M6.5 12h7"/></svg>
         </span>
         <span>จัดการรับผล Lab</span>
       </button>
+      <button type="button" class="nav-item" data-view="results" title="QC Results">
+        <span class="nav-icon" aria-hidden="true">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.5"/></svg>
+        </span>
+        <span>QC Results</span>
+      </button>
+      <button type="button" class="nav-item" data-view="summary" title="QC Summary">
+        <span class="nav-icon" aria-hidden="true">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3v7h7"/><circle cx="10" cy="10" r="7"/></svg>
+        </span>
+        <span>QC Summary</span>
+      </button>
     </nav>
 
-    <div class="sidebar-label nav-group-label">SETTINGS</div>
-    <nav class="main-nav" aria-label="เมนูตั้งค่า">
-      <button type="button" class="nav-item" data-view="materials">
+    <div class="sidebar-label nav-group-label hidden" data-admin-only="true">SETTINGS</div>
+    <nav class="main-nav hidden" aria-label="เมนูตั้งค่า" data-admin-only="true">
+      <button type="button" class="nav-item" data-view="materials" title="น้ำยาควบคุม / Lot">
         <span class="nav-icon" aria-hidden="true">
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h4M9 3v4.5L5.2 14.4A1.8 1.8 0 0 0 6.8 17h6.4a1.8 1.8 0 0 0 1.6-2.6L11 7.5V3"/></svg>
         </span>
         <span>น้ำยาควบคุม / Lot</span>
       </button>
-      <button type="button" class="nav-item" data-view="analytes">
+      <button type="button" class="nav-item" data-view="analytes" title="Tests & เกณฑ์ (TEa/Westgard)">
         <span class="nav-icon" aria-hidden="true">
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14l4-4 3 3 5-6"/><path d="M3 17h14"/></svg>
         </span>
         <span>Tests &amp; เกณฑ์ (TEa/Westgard)</span>
       </button>
-      <button type="button" class="nav-item" data-view="sources">
+      <button type="button" class="nav-item" data-view="sources" title="แหล่งข้อมูล (HI Lab & MinIO)">
         <span class="nav-icon" aria-hidden="true">
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="10" cy="5" rx="6" ry="2.5"/><path d="M4 5v10c0 1.38 2.69 2.5 6 2.5s6-1.12 6-2.5V5"/><path d="M4 10c0 1.38 2.69 2.5 6 2.5s6-1.12 6-2.5"/></svg>
         </span>
         <span>แหล่งข้อมูล (HI Lab)</span>
       </button>
-      <button type="button" class="nav-item" data-view="users">
+      <button type="button" class="nav-item" data-view="users" title="ผู้ใช้">
         <span class="nav-icon" aria-hidden="true">
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="7" r="3.2"/><path d="M4 16.5c.8-2.7 3-4.2 6-4.2s5.2 1.5 6 4.2"/></svg>
         </span>
@@ -74,8 +74,8 @@
     </nav>
 
     <div class="sidebar-bottom">
-      <div class="mini-status"><i aria-hidden="true"></i><span>System online</span></div>
-      <button type="button" id="logoutBtn" class="logout-button">
+      <div class="mini-status" title="System online"><i aria-hidden="true"></i><span>System online</span></div>
+      <button type="button" id="logoutBtn" class="logout-button" title="ออกจากระบบ">
         <span>ออกจากระบบ</span>
         <span class="logout-arrow" aria-hidden="true">↪</span>
       </button>
@@ -84,18 +84,33 @@
 
   <div class="app-frame">
     <header class="topbar">
-      <button type="button" id="mobileMenu" class="mobile-menu" aria-label="เปิด/ปิดเมนูนำทาง">
+      <button type="button" id="mobileMenu" class="mobile-menu" aria-label="เปิด/ปิดเมนูนำทาง" aria-expanded="false" title="แสดง/ซ่อนแถบเมนู">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
       </button>
       <div class="topbar-title">
-        <p class="breadcrumb">QUALITY CONTROL <span aria-hidden="true">/</span> <b id="pageKicker">QC RESULTS</b></p>
-        <h1 id="pageTitle">QC Results</h1>
+        <p class="breadcrumb">WR LINK <span aria-hidden="true">/</span> <b id="pageKicker">LAB RESULT MANAGEMENT</b></p>
+        <h1 id="pageTitle">จัดการรับผล Lab</h1>
       </div>
       <div class="topbar-actions">
         <div class="hospital-chip hidden" id="hospitalChip" title="หน่วยงาน / โรงพยาบาล">
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17h14M5 17V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v12"/><path d="M10 7v4M8 9h4M8.5 17v-3h3v3"/></svg>
           <span id="hospitalNameLabel">—</span>
         </div>
+        <label class="zoom-chip" for="themeSelect" title="เลือกธีมหน้าจอ (Legacy / Modern)">
+          <span class="zoom-chip-icon" aria-hidden="true">🎨</span>
+          <select id="themeSelect" aria-label="เลือกธีมหน้าจอ">
+            <option value="legacy" selected>Legacy</option>
+            <option value="modern">Modern</option>
+          </select>
+        </label>
+        <label class="zoom-chip" for="pageZoomSelect" title="ปรับขนาดตัวอักษรทั้งหน้า">
+          <span class="zoom-chip-icon" aria-hidden="true">Aa</span>
+          <select id="pageZoomSelect" aria-label="ขนาดตัวอักษรทั้งหน้า">
+            <option value="100">100%</option>
+            <option value="125">125%</option>
+            <option value="150">150%</option>
+          </select>
+        </label>
         <div class="date-chip">
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="14" height="13" rx="2"/><path d="M7 2.5v3M13 2.5v3M3 8.5h14"/></svg>
           <span id="todayLabel">—</span>
@@ -112,7 +127,7 @@
 
     <main class="content" id="contentArea" tabindex="-1">
       <!-- ================= QC RESULTS ================= -->
-      <section id="resultsView" class="view-panel" aria-label="รายการผลตรวจ QC">
+      <section id="resultsView" class="view-panel hidden" aria-label="รายการผลตรวจ QC">
         <div class="stat-grid">
           <article class="stat-card stat-card--blue">
             <div class="stat-head">
@@ -341,7 +356,7 @@
       </section>
 
       <!-- ================= LAB RECEIVE (จัดการรับผล LAB) ================= -->
-      <section id="labReceiveView" class="view-panel hidden" aria-label="หน้าจัดการรับผล Lab">
+      <section id="labReceiveView" class="view-panel" aria-label="หน้าจัดการรับผล Lab">
         <div class="stat-grid lab-stat-grid">
           <article class="stat-card stat-card--blue">
             <div class="stat-head">
@@ -432,7 +447,7 @@
               </div>
             </div>
 
-            <div id="labVisitTable" class="tabulator-host lab-visit-table"></div>
+            <div id="labVisitTable" class="tabulator-host lab-visit-table" tabindex="0" aria-label="รายการ Visit (ใช้ปุ่มลูกศรขึ้น-ลงเพื่อเลื่อนเลือก)"></div>
           </section>
 
           <!-- RIGHT: Result Detail & Management (held_result_items) -->
@@ -452,25 +467,44 @@
               <!-- Workflow Stepper & Action Bar -->
               <div class="lab-action-bar">
                 <div class="lab-action-left">
-                  <span id="labDirtyBadge" class="lab-dirty-badge hidden">● มีการแก้ไขที่ยังไม่บันทึก</span>
-                  <button type="button" id="labHistoryBtn" class="secondary-button lab-btn-sm">
-                    ประวัติแก้ไข (<span id="labHistoryCount">0</span>)
+                  <button type="button" id="labPrintBtn" class="secondary-button lab-btn-sm" title="พิมพ์ใบรายงานผลตรวจ (F6)">
+                    🖨️ Print
                   </button>
+                  <button type="button" id="labResetBtn" class="secondary-button lab-btn-sm" title="ย้อนกลับค่าเริ่มต้นจากเครื่องตรวจ">
+                    ⟲ ค่าเริ่มต้น
+                  </button>
+                  <button type="button" id="labCheckAllBtn" class="secondary-button lab-btn-sm" title="เลือกทั้งหมด / ยกเลิกเลือก">
+                    ☑ ทั้งหมด
+                  </button>
+                  <button type="button" id="labHistoryBtn" class="secondary-button lab-btn-sm" title="ดูประวัติการแก้ไขผลตรวจ">
+                    ประวัติ (<span id="labHistoryCount">0</span>)
+                  </button>
+                  <span id="labDirtyBadge" class="lab-dirty-badge hidden">● ยังไม่บันทึก</span>
                 </div>
                 <div class="lab-action-right">
-                  <button type="button" id="labSaveBtn" class="secondary-button lab-btn-sm" title="บันทึกค่าที่แก้ไขลงฐานข้อมูล">
+                  <button type="button" id="labSaveBtn" class="secondary-button lab-btn-sm" title="บันทึกค่าที่แก้ไขลงฐานข้อมูล (F2)">
                     💾 Save
                   </button>
-                  <button type="button" id="labReportBtn" class="primary-button lab-btn-sm lab-btn-report" title="บันทึกผลและอัปเดตผู้รายงาน (Report By)">
+                  <button type="button" id="labReportBtn" class="primary-button lab-btn-sm lab-btn-report" title="บันทึกชื่อผู้ตรวจวิเคราะห์ (Report By) วันที่ และเวลา (F3)">
                     📋 Report
                   </button>
-                  <button type="button" id="labApproveBtn" class="primary-button lab-btn-sm lab-btn-approve" title="อนุมัติผลตรวจ (ต้องกด Report ก่อน)">
-                    ✓ Approve
+                  <button type="button" id="labApproveBtn" class="primary-button lab-btn-sm lab-btn-approve" title="บันทึกชื่อผู้ตรวจสอบ (Approve By) วันที่ เวลา และส่งผลเข้า HIS (F4)">
+                    ✓ Approve &amp; HIS
                   </button>
                   <button type="button" id="labUnapproveBtn" class="secondary-button lab-btn-sm lab-btn-unapprove" title="ยกเลิกการ Approve เพื่อกลับไปแก้ไข">
                     ↺ Unapprove
                   </button>
                 </div>
+              </div>
+
+              <!-- Search filter for labItemsTable -->
+              <div class="lab-item-search-bar">
+                <span class="lab-item-count-label">Order: <b id="labItemsCountLabel">0</b> result items</span>
+                <div class="lab-item-search-box">
+                  <input type="text" id="labItemSearchInput" class="lab-input-sm lab-item-search-input" placeholder="ค้นหาชื่อ Test / ค่าผล / Flag / Comment..." aria-label="ค้นหารายการผลตรวจในตาราง" />
+                  <button type="button" id="labItemSearchClear" class="secondary-button lab-btn-sm" title="ล้างคำค้นหา">✕</button>
+                </div>
+                <span class="lab-shortcut-hint" title="คีย์ลัดหน้าจัดการผล Lab">F2:Save · F3:Report · F4:Approve · F5:Refresh · F6:Print</span>
               </div>
 
               <!-- Result Items Table -->

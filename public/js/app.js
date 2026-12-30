@@ -16,6 +16,8 @@
   }
 
   const canWrite = Boolean(session.user?.role && session.user.role !== 'viewer');
+  const isAdmin = session.user?.role === 'admin';
+  const ADMIN_ONLY_VIEWS = new Set(['materials', 'analytes', 'sources', 'users']);
   const $ = (selector) => document.querySelector(selector);
 
   let resultsTable = null;
@@ -456,10 +458,67 @@
     if (todayEl) {
       todayEl.textContent = new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
     }
+    document.querySelectorAll('[data-admin-only="true"]').forEach((el) => {
+      el.classList.toggle('hidden', !isAdmin);
+    });
+  })();
+
+  // ---------- page font / zoom scale (100% / 125% / 150%) ----------
+  (function initPageZoom() {
+    const VALID_ZOOMS = new Set(['100', '125', '150']);
+    const STORAGE_KEY = 'wrlink_page_zoom';
+    const selectEl = $('#pageZoomSelect');
+
+    function applyZoom(val) {
+      const zoomVal = VALID_ZOOMS.has(String(val)) ? String(val) : '100';
+      document.documentElement.style.zoom = `${zoomVal}%`;
+      if (selectEl && selectEl.value !== zoomVal) selectEl.value = zoomVal;
+      try { localStorage.setItem(STORAGE_KEY, zoomVal); } catch {}
+      requestAnimationFrame(() => {
+        if (!$('#resultsView')?.classList.contains('hidden')) resultsTable?.redraw(true);
+        if (!$('#summaryView')?.classList.contains('hidden')) summaryTable?.redraw(true);
+        if (!$('#labReceiveView')?.classList.contains('hidden')) window.LabReceiveUI?.redraw();
+      });
+    }
+
+    let saved = '100';
+    try { saved = localStorage.getItem(STORAGE_KEY) || '100'; } catch {}
+    applyZoom(saved);
+
+    selectEl?.addEventListener('change', () => applyZoom(selectEl.value));
+  })();
+
+  // ---------- UI theme switcher (Legacy default / Modern) ----------
+  (function initThemeSwitcher() {
+    const VALID_THEMES = new Set(['modern', 'legacy']);
+    const STORAGE_KEY = 'wrlink_ui_theme';
+    const selectEl = $('#themeSelect');
+
+    function applyTheme(val) {
+      const theme = VALID_THEMES.has(String(val)) ? String(val) : 'legacy';
+      document.body.classList.toggle('theme-legacy', theme === 'legacy');
+      if (selectEl && selectEl.value !== theme) selectEl.value = theme;
+      try { localStorage.setItem(STORAGE_KEY, theme); } catch {}
+      requestAnimationFrame(() => {
+        if (!$('#resultsView')?.classList.contains('hidden')) resultsTable?.redraw(true);
+        if (!$('#summaryView')?.classList.contains('hidden')) summaryTable?.redraw(true);
+        if (!$('#labReceiveView')?.classList.contains('hidden')) window.LabReceiveUI?.redraw();
+      });
+    }
+
+    let saved = 'legacy';
+    try { saved = localStorage.getItem(STORAGE_KEY) || 'legacy'; } catch {}
+    applyTheme(saved);
+
+    selectEl?.addEventListener('change', () => applyTheme(selectEl.value));
   })();
 
   // ---------- view switching ----------
   function setView(view) {
+    if (ADMIN_ONLY_VIEWS.has(view) && !isAdmin) {
+      toast('เมนูตั้งค่าสำหรับผู้ดูแลระบบ (Admin) เท่านั้น', true);
+      return;
+    }
     const titles = {
       results: ['QC Results', 'QC RESULTS'],
       summary: ['QC Summary', 'QC SUMMARY'],
@@ -504,8 +563,10 @@
   document.querySelectorAll('.nav-item').forEach((item) => {
     item.addEventListener('click', () => {
       setView(item.dataset.view);
-      $('.sidebar')?.classList.remove('open');
-      $('#mobileMenu')?.setAttribute('aria-expanded', 'false');
+      if (window.innerWidth <= 960) {
+        $('.sidebar')?.classList.remove('open');
+        $('#mobileMenu')?.setAttribute('aria-expanded', 'false');
+      }
     });
   });
 
@@ -2184,7 +2245,18 @@
   $('#mobileMenu')?.addEventListener('click', () => {
     const sidebar = $('.sidebar');
     if (!sidebar) return;
-    const isOpen = sidebar.classList.toggle('open');
+    let isOpen = false;
+    if (window.innerWidth <= 960) {
+      isOpen = sidebar.classList.toggle('open');
+    } else {
+      const collapsed = document.body.classList.toggle('sidebar-collapsed');
+      isOpen = !collapsed;
+      setTimeout(() => {
+        if (!$('#resultsView')?.classList.contains('hidden')) resultsTable?.redraw(true);
+        if (!$('#summaryView')?.classList.contains('hidden')) summaryTable?.redraw(true);
+        if (!$('#labReceiveView')?.classList.contains('hidden')) window.LabReceiveUI?.redraw();
+      }, 240);
+    }
     $('#mobileMenu')?.setAttribute('aria-expanded', String(isOpen));
   });
 
@@ -2275,7 +2347,7 @@
       const toEl = $('#filterTo');
       if (fromEl) fromEl.value = toLocalIsoDate(from);
       if (toEl) toEl.value = toLocalIsoDate(today);
-      await loadResults();
+      setView('labReceive');
     } catch (error) {
       toast(error.message || 'โหลดข้อมูลไม่สำเร็จ', true);
     }

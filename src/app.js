@@ -8,7 +8,7 @@ import { authRoutes } from './routes/auth.routes.js';
 import { qcRoutes } from './routes/qc.routes.js';
 import { settingsRoutes } from './routes/settings.routes.js';
 import { labReceiveRoutes } from './routes/lab-receive.routes.js';
-import { verifySession } from './services/auth.service.js';
+import { verifySession, ensureDefaultAdminUser } from './services/auth.service.js';
 import { getHospitalInfo } from './services/hospital.service.js';
 import { getConfig } from './config/env.js';
 
@@ -32,7 +32,7 @@ export function buildApp(options = {}) {
         scriptSrc: ["'self'", 'https://unpkg.com'],
         styleSrc: ["'self'", "'unsafe-inline'", 'https://unpkg.com', 'https://fonts.googleapis.com'],
         fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
-        imgSrc: ["'self'", 'data:', 'blob:'],
+        imgSrc: ["'self'", 'data:', 'blob:', 'http:', 'https:'],
         connectSrc: ["'self'"],
         objectSrc: ["'none'"],
         frameAncestors: ["'self'"],
@@ -73,6 +73,8 @@ export function buildApp(options = {}) {
   app.register(qcRoutes);
   app.register(settingsRoutes);
   app.register(labReceiveRoutes);
+
+  ensureDefaultAdminUser().catch(() => {});
 
   app.setErrorHandler((error, request, reply) => {
     request.log.error(error);
