@@ -2,7 +2,7 @@
 // ผู้ใช้, แหล่งข้อมูล (HI/labresult), ค่าทั่วไป
 import bcrypt from 'bcryptjs';
 import { getPool, getLabdbPool, createExternalPool } from '../db/pool.js';
-import { canWrite, isAdmin } from '../services/auth.service.js';
+import { canWrite, isAdmin, getLabDbName, hashLabPassword, mapLabGroupToRole, mapRoleToLabGroup } from '../services/auth.service.js';
 import { syncSource, isValidSqlIdentifier } from '../services/ingest.service.js';
 import { getTeaDefault, WESTGARD_DEFAULT } from '../services/clia2024.js';
 import { getConfig } from '../config/env.js';
@@ -357,10 +357,25 @@ export async function settingsRoutes(fastify) {
     }
   });
 
-  // ---------- ผู้ใช้ (admin) ----------
+  // ---------- ผู้ใช้ (admin) — จัดการบน labdb.users ----------
   fastify.get('/api/settings/users', async (request, reply) => {
     if (!requireAdmin(request, reply)) return;
-    return ok(await pool().query('SELECT id, username, display_name, role, is_active, created_at FROM users ORDER BY id'));
+    const db = getLabDbName();
+    const rows = await pool().query(
+      `SELECT user_code, full_name, position_name, user_group, is_active, created_at
+       FROM ${db}.users
+       ORDER BY user_code ASC`
+    );
+    return ok(rows.map((u) => ({
+      id: u.user_code,
+      username: u.user_code,
+      display_name: u.full_name || u.user_code,
+      position_name: u.position_name || '',
+      user_group: u.user_group || 'User',
+      role: mapLabGroupToRole(u.user_group),
+      is_active: u.is_active ? 1 : 0,
+      created_at: u.created_at
+    })));
   });
 
   fastify.post('/api/settings/users', async (request, reply) => {
@@ -370,12 +385,21 @@ export async function settingsRoutes(fastify) {
     const password = typeof b.password === 'string' ? b.password : '';
     const role = b.role || 'operator';
     if (!username || !password) return bad(reply, 400, 'ต้องระบุ username และ password');
+    if (username.length > 20) return bad(reply, 400, 'รหัสผู้ใช้งาน (user_code) ต้องไม่เกิน 20 ตัวอักษร');
     if (password.length < 4) return bad(reply, 400, 'รหัสผ่านต้องมีอย่างน้อย 4 ตัวอักษร');
     if (!VALID_ROLES.has(role)) return bad(reply, 400, 'บทบาทผู้ใช้ไม่ถูกต้อง');
     try {
-      const hash = await bcrypt.hash(password, 10);
-      await pool().query('INSERT INTO users (username, password_hash, display_name, role) VALUES (?, ?, ?, ?)',
-        [username, hash, b.display_name || username, role]);
+      const db = getLabDbName();
+      const hash = hashLabPassword(password);
+      const userGroup = mapRoleToLabGroup(role);
+      const fullName = String(b.display_name || username).trim();
+      const positionName = String(b.position_name || '').trim();
+      const isActive = b.is_active === undefined ? 1 : (b.is_active ? 1 : 0);
+      await pool().query(
+        `INSERT INTO ${db}.users (user_code, full_name, position_name, user_group, password_hash, is_active)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [username, fullName, positionName, userGroup, hash, isActive]
+      );
       return ok({ username });
     } catch (error) {
       return handleDbError(request, reply, error, 'มี username นี้อยู่แล้ว');
@@ -384,24 +408,26 @@ export async function settingsRoutes(fastify) {
 
   fastify.put('/api/settings/users/:id', async (request, reply) => {
     if (!requireAdmin(request, reply)) return;
-    const id = parseId(request.params.id);
-    if (!id) return bad(reply, 400, 'รหัสผู้ใช้ไม่ถูกต้อง');
+    const userCode = String(request.params?.id || '').trim();
+    if (!userCode) return bad(reply, 400, 'รหัสผู้ใช้ไม่ถูกต้อง');
     const b = request.body || {};
     if (b.role !== undefined && !VALID_ROLES.has(b.role)) return bad(reply, 400, 'บทบาทผู้ใช้ไม่ถูกต้อง');
     const updates = [];
     const params = [];
-    for (const [field, col] of [['display_name', 'display_name'], ['role', 'role'], ['is_active', 'is_active']]) {
-      if (b[field] !== undefined) { updates.push(`${col} = ?`); params.push(b[field]); }
-    }
+    if (b.display_name !== undefined) { updates.push('full_name = ?'); params.push(String(b.display_name || '').trim()); }
+    if (b.position_name !== undefined) { updates.push('position_name = ?'); params.push(String(b.position_name || '').trim()); }
+    if (b.role !== undefined) { updates.push('user_group = ?'); params.push(mapRoleToLabGroup(b.role)); }
+    if (b.is_active !== undefined) { updates.push('is_active = ?'); params.push(b.is_active ? 1 : 0); }
     if (b.password) {
       if (typeof b.password !== 'string' || b.password.length < 4) return bad(reply, 400, 'รหัสผ่านต้องมีอย่างน้อย 4 ตัวอักษร');
-      updates.push('password_hash = ?'); params.push(await bcrypt.hash(b.password, 10));
+      updates.push('password_hash = ?'); params.push(hashLabPassword(b.password));
     }
     if (!updates.length) return bad(reply, 400, 'ไม่มีข้อมูลที่ต้องแก้ไข');
-    params.push(id);
-    const res = await pool().query(`UPDATE users SET ${updates.join(', ')} WHERE id = ?`, params);
+    params.push(userCode);
+    const db = getLabDbName();
+    const res = await pool().query(`UPDATE ${db}.users SET ${updates.join(', ')} WHERE user_code = ?`, params);
     if (!res.affectedRows) return bad(reply, 404, 'ไม่พบผู้ใช้ที่ระบุ');
-    return ok({ id });
+    return ok({ id: userCode });
   });
 
   // ---------- แหล่งข้อมูล (admin) ----------
